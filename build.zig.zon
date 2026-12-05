@@ -1,0 +1,29 @@
+.{
+    .name = .magma,
+    .version = "0.0.0",
+    .fingerprint = 0x83644d0690add7de,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .sdl = .{
+            .url = "https://github.com/castholm/SDL/archive/refs/tags/v0.6.0%2B3.4.18.tar.gz",
+            .hash = "sdl-0.6.0+3.4.18-SDL--p-gqAGWpnfTLlhs0dgjDtc4P4_CHeNLGY_SX_Fv",
+        },
+        .translate_c = .{
+            .url = "git+https://codeberg.org/ziglang/translate-c?ref=2.0.2#c11030012dc325d446474d17b78c242fd1d622ec",
+            .hash = "translate_c-2.0.2-Q_BUWvBNBwBgPKQJPblip6M7AHNK_IPNPmyv4rSIQMQc",
+        },
+        .zlm = .{
+            .url = "git+https://github.com/ziglibs/zlm#fde6ad83e5f9c6d5e97998a2413453449e6c5f30",
+            .hash = "zlm-0.1.0-LoZ6yDSxAADoUzGtE_qajExDKr0kx1bVJyX0YOTzT3A3",
+        },
+        .dvui = .{
+            .url = "git+https://github.com/david-vanderson/dvui?ref=main#dae0c4345e2e4c9551871065239a2c665e26a04f",
+            .hash = "dvui-0.6.0-dev-AQFJmWeoBAGEAGoiyGI2fZqj_B4TTn00S1uJ1Yh0HF1n",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}

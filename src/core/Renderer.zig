@@ -97,7 +97,7 @@ pub fn renderScene(
     const swapchain = self.frame.swapchain orelse return;
     try scene.update(ctx, self.frame.cmd, cam, state);
 
-    try self.ui.beginFrame(self.frame.cmd.ptr, swapchain.ptr);
+    try self.ui.beginFrame(self.frame.cmd.ptr, swapchain.ptr, swapchain.width, swapchain.height);
     self.frame.ui_started = true;
     scene.drawUi();
 

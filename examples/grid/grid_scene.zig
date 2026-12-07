@@ -56,35 +56,43 @@ fn embed(comptime name: []const u8, comptime stage: Shader.Stage) Shader.Source 
 const vert_shader = embed("grid", .vert);
 const frag_shader = embed("grid", .frag);
 
-pub fn init(alloc: Allocator, ctx: Context) Error!Self {
-    var pipeline_fill = try magma.Pipeline.init(alloc, ctx, vert_shader, frag_shader, pipeline_desc);
-    errdefer pipeline_fill.deinit(ctx);
-
-    pipeline_desc.fill_mode = .line;
-    var pipeline_line = try magma.Pipeline.init(alloc, ctx, vert_shader, frag_shader, pipeline_desc);
-    errdefer pipeline_line.deinit(ctx);
-
-    // Copy
+fn buildMesh(ctx: Context, quads_count: usize) Error!Mesh {
     const cmd = try ctx.acquireCmdBuffer();
 
-    var plane = Plane.init(alloc, QUADS_PER_FACE);
-    defer plane.deinit(alloc);
+    var plane = Plane.init(ctx.alloc, quads_count);
+    defer plane.deinit(ctx.alloc);
 
     var mesh = try Mesh.create(ctx, cmd, plane.vertices, plane.indices);
     errdefer mesh.deinit(ctx);
 
     try cmd.submit();
+    return mesh;
+}
+
+pub fn init(ctx: Context) Error!Self {
+    var pipeline_fill = try magma.Pipeline.init(ctx, vert_shader, frag_shader, pipeline_desc);
+    errdefer pipeline_fill.deinit(ctx);
+
+    pipeline_desc.fill_mode = .line;
+    var pipeline_line = try magma.Pipeline.init(ctx, vert_shader, frag_shader, pipeline_desc);
+    errdefer pipeline_line.deinit(ctx);
 
     return .{
-        .alloc = alloc,
+        .alloc = ctx.alloc,
         .pipeline_fill = pipeline_fill,
         .pipeline_line = pipeline_line,
-        .mesh = mesh,
+        .mesh = try buildMesh(ctx, QUADS_PER_FACE),
     };
 }
 
-fn update(s: *anyopaque, _: Context, _: CmdBuffer, cam: *const Camera, _: Scene.State) Error!void {
+fn update(s: *anyopaque, ctx: Context, _: CmdBuffer, cam: *const Camera, _: Scene.State) Error!void {
     const self: *Self = @ptrCast(@alignCast(s));
+
+    if (self.dirty) {
+        const new = try buildMesh(ctx, self.quads_count);
+        self.mesh.deinit(ctx);
+        self.mesh = new;
+    }
 
     self.uniforms = .{
         .mvp = self.orientation.mul(cam.view.mul(cam.proj)),

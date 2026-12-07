@@ -1,4 +1,5 @@
 const std = @import("std");
+const builtin = @import("builtin");
 const translate_c = @import("translate_c");
 
 pub fn build(b: *std.Build) void {
@@ -84,6 +85,10 @@ fn buildExamples(
     optimize: std.builtin.Optimize,
 ) void {
     inline for (&.{"grid"}) |name| {
+        if (builtin.os.tag == .macos or builtin.os.tag == .linux) {
+            _ = b.run(&.{ "sh", "build_shaders.sh", "examples/" ++ name ++ "/shaders" });
+        }
+
         const mod = b.createModule(.{
             .root_source_file = b.path("examples/" ++ name ++ std.fs.path.sep_str ++ name ++ ".zig"),
             .target = target,
@@ -98,5 +103,16 @@ fn buildExamples(
             .root_module = mod,
         });
         b.installArtifact(exe);
+
+        const compile_step = b.step("build-" ++ name, "Compile " ++ name);
+        const compile_cmd = b.addInstallArtifact(exe, .{});
+        compile_step.dependOn(&compile_cmd.step);
+
+        const run_cmd = b.addRunArtifact(exe);
+        run_cmd.step.dependOn(compile_step);
+        run_cmd.addPassthruArgs();
+
+        const run_step = b.step(name, "Run " ++ name);
+        run_step.dependOn(&run_cmd.step);
     }
 }

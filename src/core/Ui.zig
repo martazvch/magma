@@ -43,9 +43,19 @@ pub fn destroy(self: *Self, alloc: Allocator) void {
     alloc.destroy(self);
 }
 
-pub fn beginFrame(self: *Self, cmd: *c.SDL_GPUCommandBuffer, swapchain: *c.SDL_GPUTexture) Error!void {
+pub fn beginFrame(
+    self: *Self,
+    cmd: *c.SDL_GPUCommandBuffer,
+    swapchain: *c.SDL_GPUTexture,
+    width: u32,
+    height: u32,
+) Error!void {
     self.backend.cmd = @ptrCast(cmd);
     self.backend.swapchain_texture = @ptrCast(swapchain);
+
+    // DVUI scissor is in physical pixels. Keep it in sync with the actual swapchain
+    // texture size acquired this frame to avoid "scissor exceeds render target" on resize
+    self.backend.current_render_target_size = .{ .w = @floatFromInt(width), .h = @floatFromInt(height) };
 
     const now = std.Io.Clock.boot.now(self.io);
 

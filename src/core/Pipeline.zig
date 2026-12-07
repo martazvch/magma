@@ -87,13 +87,12 @@ pub const VertexInputRate = enum(c_uint) {
 };
 
 pub fn init(
-    alloc: Allocator,
     ctx: Context,
     vert_shader: Shader.Source,
     frag_shader: Shader.Source,
     desc: Desc,
 ) Error!Self {
-    var shader = try Shader.init(ctx.device, alloc, vert_shader, frag_shader);
+    var shader = try Shader.init(ctx.device, ctx.alloc, vert_shader, frag_shader);
     defer shader.deinit(ctx.device);
 
     var color_target = std.mem.zeroes(c.SDL_GPUColorTargetDescription);

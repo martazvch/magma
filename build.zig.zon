@@ -17,8 +17,8 @@
             .hash = "zlm-0.1.0-LoZ6yDSxAADoUzGtE_qajExDKr0kx1bVJyX0YOTzT3A3",
         },
         .dvui = .{
-            .url = "git+https://github.com/david-vanderson/dvui?ref=main#dae0c4345e2e4c9551871065239a2c665e26a04f",
-            .hash = "dvui-0.6.0-dev-AQFJmWeoBAGEAGoiyGI2fZqj_B4TTn00S1uJ1Yh0HF1n",
+            .url = "git+https://github.com/david-vanderson/dvui?ref=main#1cdfad4f3b07712d8e044aa1a25bfed45c1abd51",
+            .hash = "dvui-0.6.0-dev-AQFJmSXrAwFBbbWTxMCpvMo9SGfz_oKaCUrer1-WCSWs",
         },
     },
     .paths = .{

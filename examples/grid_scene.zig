@@ -1,11 +1,11 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const c = @import("c");
 // const utils = @import("utils.zig");
 const magma = @import("magma");
+const CmdBuffer = magma.CmdBuffer;
+const RenderPass = magma.RenderPass;
 const Context = magma.Context;
 const Error = magma.Error;
-const gfx = magma.gfx;
 const Scene = magma.Scene;
 const Camera = magma.Camera;
 const m = @import("math");
@@ -15,7 +15,8 @@ const Vertex = magma.geom.Vertex;
 const Mesh = magma.gfx.Mesh;
 
 alloc: Allocator,
-pipeline: gfx.pipeline,
+pipeline_fill: magma.Pipeline,
+pipeline_line: magma.Pipeline,
 mesh: Mesh,
 orientation: m.Mat4 = .identity,
 spin: m.Vec3 = .zero,
@@ -35,21 +36,25 @@ comptime {
     std.debug.assert(@sizeOf(Uniform) % 16 == 0);
 }
 
-// pub fn init(alloc: Allocator, device: *c.SDL_GPUDevice, tex_format: c.SDL_GPUTextureFormat, depth_format: c.SDL_GPUTextureFormat) Error!Self {
+var pipeline_desc: magma.Pipeline.Desc = .{
+    .vert_buffers = &.{
+        .{ .slot = 0, .pitch = @sizeOf(Vertex), .input_rate = .vertex },
+    },
+    .attrs = &.{
+        .{ .buffer_slot = 0, .location = 0, .format = .float3, .offset = 0 },
+        .{ .buffer_slot = 0, .location = 1, .format = .float3, .offset = 3 * @sizeOf(f32) },
+    },
+};
+
 pub fn init(alloc: Allocator, ctx: Context) Error!Self {
-    var pipeline = try gfx.pipeline.init(alloc, ctx, "grid", .{
-        .vert_buffers = &.{
-            .{ .slot = 0, .pitch = @sizeOf(Vertex), .input_rate = .vertex },
-        },
-        .attrs = &.{
-            .{ .buffer_slot = 0, .location = 0, .format = .float3, .offset = 0 },
-            .{ .buffer_slot = 0, .location = 1, .format = .float3, .offset = 3 * @sizeOf(f32) },
-        },
-    });
-    errdefer pipeline.deinit(ctx);
+    var pipeline_fill = try magma.Pipeline.init(alloc, ctx, "grid", pipeline_desc);
+    errdefer pipeline_fill.deinit(ctx);
+
+    pipeline_desc.fill_mode = .line;
+    var pipeline_line = try magma.Pipeline.init(alloc, ctx, "grid", pipeline_desc);
+    errdefer pipeline_line.deinit(ctx);
 
     // Copy
-    // const cmd = try errify(c.SDL_AcquireGPUCommandBuffer(device));
     const cmd = try ctx.acquireCmdBuffer();
 
     var plane = Plane.init(alloc, QUADS_PER_FACE);
@@ -59,16 +64,16 @@ pub fn init(alloc: Allocator, ctx: Context) Error!Self {
     errdefer mesh.deinit(ctx);
 
     try cmd.submit();
-    // try errify(c.SDL_SubmitGPUCommandBuffer(cmd));
 
     return .{
         .alloc = alloc,
-        .pipeline = pipeline,
+        .pipeline_fill = pipeline_fill,
+        .pipeline_line = pipeline_line,
         .mesh = mesh,
     };
 }
 
-fn update(s: *anyopaque, _: *c.SDL_GPUDevice, _: *c.SDL_GPUCommandBuffer, cam: *const Camera, _: Scene.State) Error!void {
+fn update(s: *anyopaque, _: Context, _: CmdBuffer, cam: *const Camera, _: Scene.State) Error!void {
     const self: *Self = @ptrCast(@alignCast(s));
 
     if (self.dirty) {
@@ -81,16 +86,16 @@ fn update(s: *anyopaque, _: *c.SDL_GPUDevice, _: *c.SDL_GPUCommandBuffer, cam: *
     };
 }
 
-fn draw(s: *anyopaque, render_pass: *c.SDL_GPURenderPass, cmd: *c.SDL_GPUCommandBuffer, config: Scene.State) Error!void {
+fn draw(s: *anyopaque, cmd: CmdBuffer, render_pass: RenderPass, state: Scene.State) Error!void {
     const self: *Self = @ptrCast(@alignCast(s));
 
-    if (config.wireframe) {
-        c.SDL_BindGPUGraphicsPipeline(render_pass, self.pipelines.line);
+    if (state.wireframe) {
+        render_pass.bindPipeline(self.pipeline_line);
     } else {
-        c.SDL_BindGPUGraphicsPipeline(render_pass, self.pipelines.fill);
+        render_pass.bindPipeline(self.pipeline_fill);
     }
 
-    c.SDL_PushGPUVertexUniformData(cmd, 0, &self.uniforms, @sizeOf(Uniform));
+    cmd.pushVertexUniform(&self.uniforms, @intCast(@sizeOf(Uniform)));
     self.mesh.draw(render_pass);
 }
 
@@ -106,12 +111,12 @@ fn drawUi(_: *anyopaque) void {
     // defer scroll.deinit();
 }
 
-fn deinit(s: *anyopaque, alloc: Allocator, device: *c.SDL_GPUDevice) void {
+fn deinit(s: *anyopaque, _: Allocator, ctx: Context) void {
     const self: *Self = @ptrCast(@alignCast(s));
 
-    self.mesh.deinit(device);
-    self.pipelines.deinit(device);
-    alloc.destroy(self);
+    self.mesh.deinit(ctx);
+    self.pipeline_line.deinit(ctx);
+    self.pipeline_fill.deinit(ctx);
 }
 
 pub fn scene(self: *Self) Scene {

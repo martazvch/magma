@@ -1,18 +1,20 @@
 const Allocator = @import("std").mem.Allocator;
-const c = @import("c");
 const Error = @import("utils").Error;
 const Camera = @import("Camera.zig");
 const m = @import("math");
+const Context = @import("core/Context.zig");
+const CmdBuffer = @import("core/CmdBuffer.zig");
+const RenderPass = @import("core/RenderPass.zig");
 
 ptr: *anyopaque,
 vtable: *const VTable,
 
 const Self = @This();
 pub const VTable = struct {
-    update: *const fn (*anyopaque, *c.SDL_GPUDevice, *c.SDL_GPUCommandBuffer, *const Camera, State) Error!void,
-    draw: *const fn (*anyopaque, *c.SDL_GPURenderPass, *c.SDL_GPUCommandBuffer, State) Error!void,
+    update: *const fn (*anyopaque, Context, CmdBuffer, *const Camera, State) Error!void,
+    draw: *const fn (*anyopaque, CmdBuffer, RenderPass, State) Error!void,
     drawUi: *const fn (*anyopaque) void,
-    deinit: *const fn (*anyopaque, Allocator, *c.SDL_GPUDevice) void,
+    deinit: *const fn (*anyopaque, Allocator, Context) void,
 };
 
 pub const State = struct {
@@ -21,18 +23,18 @@ pub const State = struct {
     // arcball: Arcball,
 };
 
-pub fn update(self: *Self, device: *c.SDL_GPUDevice, cmd: *c.SDL_GPUCommandBuffer, cam: *const Camera, state: State) Error!void {
-    try self.vtable.update(self.ptr, device, cmd, cam, state);
+pub fn update(self: *Self, ctx: Context, cmd: CmdBuffer, cam: *const Camera, state: State) Error!void {
+    try self.vtable.update(self.ptr, ctx, cmd, cam, state);
 }
 
-pub fn draw(self: *Self, renderPass: *c.SDL_GPURenderPass, cmd: *c.SDL_GPUCommandBuffer, config: State) Error!void {
-    try self.vtable.draw(self.ptr, renderPass, cmd, config);
+pub fn draw(self: *Self, cmd: CmdBuffer, render_pass: RenderPass, config: State) Error!void {
+    try self.vtable.draw(self.ptr, cmd, render_pass, config);
 }
 
 pub fn drawUi(self: *Self) void {
     self.vtable.drawUi(self.ptr);
 }
 
-pub fn deinit(self: *Self, alloc: Allocator, device: *c.SDL_GPUDevice) void {
-    self.vtable.deinit(self.ptr, alloc, device);
+pub fn deinit(self: *Self, alloc: Allocator, ctx: Context) void {
+    self.vtable.deinit(self.ptr, alloc, ctx);
 }

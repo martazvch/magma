@@ -1,4 +1,6 @@
 const std = @import("std");
+const Io = std.Io;
+const Allocator = std.Allocator;
 const builtin = @import("builtin");
 const c = @import("c");
 const utils = @import("utils");
@@ -11,10 +13,12 @@ const Color = @import("color.zig").Color;
 const GpuTexture = @import("GpuTexture.zig");
 const CmdBuffer = @import("CmdBuffer.zig");
 const RenderPass = @import("RenderPass.zig");
+const Ui = @import("Ui.zig");
 
 clear_color: Color,
 depth_tex: ?GpuTexture = null,
 frame: Frame = undefined,
+ui: *Ui,
 
 const Self = @This();
 pub const DEPTH_FORMAT = c.SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
@@ -34,16 +38,20 @@ pub const FrameInfo = struct {
     height: u32,
 };
 
-pub fn init(clear_color: Color) Error!Self {
+pub fn init(io: Io, alloc: Allocator, ctx: Context, clear_color: Color) Error!Self {
+    const ui = try Ui.create(io, alloc, ctx);
+
     return .{
+        .ui = ui,
         .clear_color = clear_color,
     };
 }
 
-pub fn deinit(self: *Self, ctx: Context) void {
+pub fn deinit(self: *Self, alloc: Allocator, ctx: Context) void {
     if (self.depth_tex) |tex| {
         tex.destroy(ctx);
     }
+    self.ui.destroy(alloc);
 }
 
 pub fn beginFrame(self: *Self, ctx: Context) Error!FrameInfo {
@@ -61,8 +69,6 @@ pub fn beginFrame(self: *Self, ctx: Context) Error!FrameInfo {
         resized = try self.ensureDepth(width, height, ctx);
     }
 
-    // try self.ui.beginFrame(cmd, swapchain);
-
     self.frame = .{
         .cmd = cmd,
         .swapchain = swapchain,
@@ -76,13 +82,13 @@ pub fn beginFrame(self: *Self, ctx: Context) Error!FrameInfo {
 }
 
 pub fn endFrame(self: *Self) Error!void {
-    // self.ui.endFrame();
+    self.ui.endFrame();
     try self.frame.cmd.submit();
 }
 
 pub fn renderScene(
     self: *Self,
-    scene: Scene,
+    scene: *Scene,
     cam: *Camera,
     state: Scene.State,
     ctx: Context,
@@ -90,14 +96,17 @@ pub fn renderScene(
     const swapchain = self.frame.swapchain orelse return;
     try scene.update(ctx, self.frame.cmd, cam, state);
 
+    try self.ui.beginFrame(self.frame.cmd.cmd, swapchain.texture);
+    try scene.drawUi();
+
     const pass = try RenderPass.begin(
         self.frame.cmd,
         .{ .texture = swapchain, .clear_color = self.clear_color },
         .{ .texture = self.depth_tex.? },
     );
-
     defer pass.end();
-    try scene.draw(pass, self.frame.cmd, state);
+
+    try scene.draw(self.frame.cmd, pass, state);
 }
 
 fn ensureDepth(self: *Self, w: u32, h: u32, ctx: Context) Error!bool {

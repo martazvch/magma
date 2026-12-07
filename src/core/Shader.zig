@@ -11,7 +11,7 @@ frag: *c.SDL_GPUShader,
 
 const Self = @This();
 
-pub const format = switch (builtin.os.tag) {
+pub const FORMAT = switch (builtin.os.tag) {
     .linux => c.SDL_GPU_SHADERFORMAT_SPIRV,
     .macos => c.SDL_GPU_SHADERFORMAT_MSL,
     .windows => c.SDL_GPU_SHADERFORMAT_DXIL,
@@ -24,6 +24,8 @@ const extension = switch (builtin.os.tag) {
     .windows => "dxil",
     else => @compileError("OS not supported"),
 };
+
+pub const ENTRY_POINT = if (builtin.os.tag == .macos) "main0" else "main";
 
 pub fn init(device: *c.SDL_GPUDevice, alloc: Allocator, comptime name: []const u8) Error!Self {
     return .{
@@ -78,8 +80,8 @@ fn createShader(device: *c.SDL_GPUDevice, alloc: Allocator, comptime name: []con
         .code = code,
         .code_size = code.len,
         // Metal specific entrypoint
-        .entrypoint = if (builtin.os.tag == .macos) "main0" else "main",
-        .format = format,
+        .entrypoint = ENTRY_POINT,
+        .format = FORMAT,
         .stage = if (stage == .vert) c.SDL_GPU_SHADERSTAGE_VERTEX else c.SDL_GPU_SHADERSTAGE_FRAGMENT,
         .num_samplers = info.value.samplers,
         .num_storage_buffers = info.value.storage_buffers,

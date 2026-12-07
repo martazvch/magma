@@ -5,9 +5,9 @@ const utils = @import("utils");
 const errify = utils.errify;
 const Error = utils.Error;
 const Shader = @import("Shader.zig");
-const Context = @import("../core/Context.zig");
-const Renderer = @import("../core/Renderer.zig");
-const GpuTexture = @import("../core/GpuTexture.zig");
+const Context = @import("Context.zig");
+const Renderer = @import("Renderer.zig");
+const GpuTexture = @import("GpuTexture.zig");
 
 pipeline: *c.SDL_GPUGraphicsPipeline,
 
@@ -172,47 +172,47 @@ pub fn deinit(self: *Self, ctx: Context) void {
 //     }
 // };
 
-pub const ColorTargetDescription = struct {
-    format: GpuTexture.Format,
-    blend_state: ColorTargetBlendState = .{},
-};
-
-pub const ColorTargetBlendState = struct {
-    src_color_blendfactor: BlendFactor = .invalid,
-    dst_color_blendfactor: BlendFactor = .invalid,
-    color_blend_op: BlendOp = .invalid,
-    src_alpha_blendfactor: BlendFactor = .invalid,
-    dst_alpha_blendfactor: BlendFactor = .invalid,
-    alpha_blend_op: BlendOp = .invalid,
-    color_write_mask: u8 = 0,
-    enable_blend: bool = false,
-    enable_color_write_mask: bool = false,
-    padding1: u8 = 0,
-    padding2: u8 = 0,
-};
-
-const BlendFactor = enum(c_uint) {
-    invalid,
-    zero,
-    one,
-    src_color,
-    one_minus_src_color,
-    dst_color,
-    one_minus_dst_color,
-    src_alpha,
-    one_minus_src_alpha,
-    dst_alpha,
-    one_minus_dst_alpha,
-    constant_color,
-    one_minus_constant_color,
-    src_alpha_saturate,
-};
-
-const BlendOp = enum(c_uint) {
-    invalid,
-    add,
-    subtract,
-    reverse_subtract,
-    min,
-    max,
-};
+// pub const ColorTargetDescription = struct {
+//     format: GpuTexture.Format,
+//     blend_state: ColorTargetBlendState = .{},
+// };
+//
+// pub const ColorTargetBlendState = struct {
+//     src_color_blendfactor: BlendFactor = .invalid,
+//     dst_color_blendfactor: BlendFactor = .invalid,
+//     color_blend_op: BlendOp = .invalid,
+//     src_alpha_blendfactor: BlendFactor = .invalid,
+//     dst_alpha_blendfactor: BlendFactor = .invalid,
+//     alpha_blend_op: BlendOp = .invalid,
+//     color_write_mask: u8 = 0,
+//     enable_blend: bool = false,
+//     enable_color_write_mask: bool = false,
+//     padding1: u8 = 0,
+//     padding2: u8 = 0,
+// };
+//
+// const BlendFactor = enum(c_uint) {
+//     invalid,
+//     zero,
+//     one,
+//     src_color,
+//     one_minus_src_color,
+//     dst_color,
+//     one_minus_dst_color,
+//     src_alpha,
+//     one_minus_src_alpha,
+//     dst_alpha,
+//     one_minus_dst_alpha,
+//     constant_color,
+//     one_minus_constant_color,
+//     src_alpha_saturate,
+// };
+//
+// const BlendOp = enum(c_uint) {
+//     invalid,
+//     add,
+//     subtract,
+//     reverse_subtract,
+//     min,
+//     max,
+// };

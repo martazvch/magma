@@ -71,6 +71,7 @@ pub fn build(b: *std.Build) void {
     });
     translator.linkLibrary(sdl_lib);
     mod.addImport("c", translator.mod);
+    utils_mod.addImport("c", translator.mod);
 
     buildExamples(b, mod, math_mod, target, optimize);
 }

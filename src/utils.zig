@@ -1,3 +1,4 @@
+const c = @import("c");
 const std = @import("std");
 pub const SdlError = error{SdlError};
 pub const UiError = error{ UiInit, UiFrame };
@@ -20,6 +21,8 @@ pub inline fn errify(value: anytype) error{SdlError}!switch (@typeInfo(@TypeOf(v
     },
     else => @compileError("unerrifiable type: " ++ @typeName(@TypeOf(value))),
 } {
+    errdefer log.err("SDL error: {s}", .{c.SDL_GetError()});
+
     return switch (@typeInfo(@TypeOf(value))) {
         .bool => if (!value) error.SdlError,
         .pointer, .optional => value orelse error.SdlError,

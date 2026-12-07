@@ -7,11 +7,6 @@ var debug_alloc: std.heap.DebugAllocator(.{}) = .init;
 
 pub const INIT_WIN_WIDTH = 800;
 pub const INIT_WIN_HEIGHT = 600;
-var engine: magma.Engine = undefined;
-// var ctx: magma.Context = undefined;
-// var renderer: magma.Renderer = undefined;
-// var camera: Camera = .init(INIT_WIN_WIDTH, INIT_WIN_HEIGHT);
-// var scene_state: SceneState = .{};
 
 pub fn main(_: std.process.Init) !void {
     const alloc, const is_debug = gpa: {
@@ -24,24 +19,39 @@ pub fn main(_: std.process.Init) !void {
         std.debug.assert(debug_alloc.deinit() == .ok);
     };
 
-    engine = try magma.Engine.init(
+    var engine = try magma.Engine.init(
         .{},
         .{ .name = "Grid", .width = INIT_WIN_WIDTH, .height = INIT_WIN_HEIGHT },
-        .{ .clear_color = .{ .r = 0x18, .g = 0x18, .b = 0x18, .a = 1 } },
+        .{ .clear_color = .{ .r = 0.09411765, .g = 0.09411765, .b = 0.09411765, .a = 1 } },
     );
     defer engine.deinit();
 
-    const scene = try @import("grid_scene.zig").init(
+    var grid_scene = try @import("grid_scene.zig").init(
         alloc,
         engine.ctx,
     );
-    _ = scene;
+    var scene = grid_scene.scene();
+    defer scene.deinit(alloc, engine.ctx);
+
+    var camera: magma.Camera = .init(INIT_WIN_WIDTH, INIT_WIN_HEIGHT);
+    var state: magma.Scene.State = .{};
 
     while (engine.running) {
-        engine.event();
-
         const frame_info = try engine.beginFrame();
         _ = frame_info;
+
+        while (engine.pollEvent()) |ev| {
+            switch (ev) {
+                .key_down => |key| {
+                    if (key.key == .w) {
+                        state.wireframe = !state.wireframe;
+                    }
+                },
+                else => {},
+            }
+        }
+
+        try engine.renderScene(&scene, &camera, state);
 
         try engine.endFrame();
         //     if (f.resized) {

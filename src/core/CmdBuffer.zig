@@ -20,3 +20,7 @@ pub fn create(ctx: Context) Error!Self {
 pub fn submit(self: *const Self) Error!void {
     try errify(c.SDL_SubmitGPUCommandBuffer(self.cmd));
 }
+
+pub fn pushVertexUniform(self: Self, data: *anyopaque, size: u32) void {
+    c.SDL_PushGPUVertexUniformData(self.cmd, 0, data, size);
+}

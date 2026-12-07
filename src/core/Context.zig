@@ -1,3 +1,6 @@
+const std = @import("std");
+const Io = std.Io;
+const Allocator = std.mem.Allocator;
 const builtin = @import("builtin");
 const c = @import("c");
 const utils = @import("utils");
@@ -6,9 +9,20 @@ const errify = utils.errify;
 const GpuTexture = @import("GpuTexture.zig");
 const CmdBuffer = @import("CmdBuffer.zig");
 
+io: Io,
+alloc: Allocator,
 window: *c.SDL_Window,
 device: *c.SDL_GPUDevice,
 format: c.SDL_GPUTextureFormat,
+
+const Self = @This();
+
+pub const WindowOpts = struct {
+    title: [:0]const u8,
+    width: u32,
+    height: u32,
+    opts: Opts = .{},
+};
 
 pub const Opts = packed struct(u64) {
     full_screen: bool = false,
@@ -17,18 +31,16 @@ pub const Opts = packed struct(u64) {
     borderless: bool = false,
     resizable: bool = true,
     minimized: bool = false,
-    maximazed: bool = false,
+    maximized: bool = false,
     _pad1: u56 = undefined,
 };
 
-const Self = @This();
-
-pub fn init(title: [:0]const u8, w: u32, h: u32, opts: Opts) Error!Self {
+pub fn init(io: Io, alloc: Allocator, win_opts: WindowOpts) Error!Self {
     const window = try errify(c.SDL_CreateWindow(
-        title,
-        @intCast(w),
-        @intCast(h),
-        @bitCast(opts),
+        win_opts.title,
+        @intCast(win_opts.width),
+        @intCast(win_opts.height),
+        @bitCast(win_opts.opts),
     ));
     errdefer c.SDL_DestroyWindow(window);
 
@@ -39,6 +51,8 @@ pub fn init(title: [:0]const u8, w: u32, h: u32, opts: Opts) Error!Self {
     try errify(c.SDL_ClaimWindowForGPUDevice(device, window));
 
     return .{
+        .io = io,
+        .alloc = alloc,
         .window = window,
         .device = device,
         .format = c.SDL_GetGPUSwapchainTextureFormat(device, window),
@@ -64,13 +78,19 @@ pub fn acquireSwapchainTexture(
     self: Self,
     cmd: CmdBuffer,
 ) Error!?GpuTexture {
+    var width: u32 = 0;
+    var height: u32 = 0;
     var swapchain_opt: ?*c.SDL_GPUTexture = null;
-    var width: u32, var height: u32 = .{ 0, 0 };
-    const acquired = c.SDL_WaitAndAcquireGPUSwapchainTexture(cmd.cmd, self.window, &swapchain_opt, &width, &height);
 
-    if (!acquired) _ = c.SDL_CancelGPUCommandBuffer(cmd.cmd);
-    try errify(acquired);
+    try errify(c.SDL_WaitAndAcquireGPUSwapchainTexture(
+        cmd.cmd,
+        self.window,
+        &swapchain_opt,
+        &width,
+        &height,
+    ));
 
+    // Minimized / occluded
     const swapchain = swapchain_opt orelse return null;
     return .{
         .width = width,

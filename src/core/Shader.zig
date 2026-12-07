@@ -28,8 +28,11 @@ const extension = switch (builtin.os.tag) {
 pub const ENTRY_POINT = if (builtin.os.tag == .macos) "main0" else "main";
 
 pub fn init(device: *c.SDL_GPUDevice, alloc: Allocator, comptime name: []const u8) Error!Self {
+    const vert = try createShader(device, alloc, name, .vert);
+    errdefer c.SDL_ReleaseGPUShader(device, vert);
+
     return .{
-        .vert = try createShader(device, alloc, name, .vert),
+        .vert = vert,
         .frag = try createShader(device, alloc, name, .frag),
     };
 }
@@ -71,7 +74,7 @@ fn createShader(device: *c.SDL_GPUDevice, alloc: Allocator, comptime name: []con
         json,
         .{ .allocate = .alloc_if_needed },
     ) catch {
-        utils.log.err("Invalid vertex shader metadata", .{});
+        utils.log.err("Invalid {t} shader metadata", .{stage});
         return error.MagmaError;
     };
     defer info.deinit();

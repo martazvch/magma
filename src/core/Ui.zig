@@ -4,7 +4,7 @@ const Allocator = std.mem.Allocator;
 const c = @import("c");
 const dvui = @import("dvui");
 const SDLBackend = @import("sdl3gpu-backend");
-const utils = @import("utils.zig");
+const utils = @import("utils");
 const Error = utils.UiError;
 const oom = utils.oom;
 const Context = @import("Context.zig");
@@ -16,15 +16,15 @@ backend: SDLBackend,
 const Self = @This();
 const log = std.log.scoped(.ui);
 
-pub fn create(io: Io, alloc: Allocator, ctx: Context) Error!*Self {
-    const self = alloc.create(Self) catch utils.oom();
-    errdefer alloc.destroy(self);
+pub fn create(ctx: Context) Error!*Self {
+    const self = ctx.alloc.create(Self) catch utils.oom();
+    errdefer ctx.alloc.destroy(self);
 
-    self.io = io;
-    self.backend = SDLBackend.init(io, @ptrCast(ctx.window), @ptrCast(ctx.device), alloc);
+    self.io = ctx.io;
+    self.backend = SDLBackend.init(ctx.io, @ptrCast(ctx.window), @ptrCast(ctx.device), ctx.alloc);
     errdefer self.backend.deinit();
 
-    self.win = dvui.Window.init(@src(), alloc, self.backend.backend(), .{}) catch |e| {
+    self.win = dvui.Window.init(@src(), ctx.alloc, self.backend.backend(), .{}) catch |e| {
         log.err("Self init failed: {s}", .{@errorName(e)});
         return error.UiInit;
     };

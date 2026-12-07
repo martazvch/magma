@@ -1,6 +1,6 @@
 const std = @import("std");
 const Io = std.Io;
-const Allocator = std.Allocator;
+const Allocator = std.mem.Allocator;
 const builtin = @import("builtin");
 const c = @import("c");
 const utils = @import("utils");
@@ -15,10 +15,10 @@ const CmdBuffer = @import("CmdBuffer.zig");
 const RenderPass = @import("RenderPass.zig");
 const Ui = @import("Ui.zig");
 
+ui: *Ui,
 clear_color: Color,
 depth_tex: ?GpuTexture = null,
 frame: Frame = undefined,
-ui: *Ui,
 
 const Self = @This();
 pub const DEPTH_FORMAT = c.SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
@@ -26,6 +26,7 @@ pub const DEPTH_FORMAT = c.SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
 const Frame = struct {
     cmd: CmdBuffer,
     swapchain: ?GpuTexture,
+    ui_started: bool = false,
 
     pub fn end(self: *const Frame) Error!void {
         try self.cmd.submit();
@@ -38,26 +39,24 @@ pub const FrameInfo = struct {
     height: u32,
 };
 
-pub fn init(io: Io, alloc: Allocator, ctx: Context, clear_color: Color) Error!Self {
-    const ui = try Ui.create(io, alloc, ctx);
-
+pub fn init(ctx: Context, clear_color: Color) Error!Self {
     return .{
-        .ui = ui,
+        .ui = try Ui.create(ctx),
         .clear_color = clear_color,
     };
 }
 
-pub fn deinit(self: *Self, alloc: Allocator, ctx: Context) void {
+pub fn deinit(self: *Self, ctx: Context) void {
     if (self.depth_tex) |tex| {
         tex.destroy(ctx);
     }
-    self.ui.destroy(alloc);
+    self.ui.destroy(ctx.alloc);
 }
 
 pub fn beginFrame(self: *Self, ctx: Context) Error!FrameInfo {
     const cmd = try ctx.acquireCmdBuffer();
+    errdefer cmd.cancel() catch {};
     const swapchain = try ctx.acquireSwapchainTexture(cmd);
-    errdefer cmd.submit() catch {};
 
     var resized = false;
     var width: u32 = 0;
@@ -82,8 +81,11 @@ pub fn beginFrame(self: *Self, ctx: Context) Error!FrameInfo {
 }
 
 pub fn endFrame(self: *Self) Error!void {
-    self.ui.endFrame();
-    try self.frame.cmd.submit();
+    if (self.frame.ui_started) {
+        try self.ui.endFrame();
+    }
+
+    try self.frame.end();
 }
 
 pub fn renderScene(
@@ -97,7 +99,8 @@ pub fn renderScene(
     try scene.update(ctx, self.frame.cmd, cam, state);
 
     try self.ui.beginFrame(self.frame.cmd.cmd, swapchain.texture);
-    try scene.drawUi();
+    self.frame.ui_started = true;
+    scene.drawUi();
 
     const pass = try RenderPass.begin(
         self.frame.cmd,

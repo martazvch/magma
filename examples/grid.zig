@@ -8,7 +8,7 @@ var debug_alloc: std.heap.DebugAllocator(.{}) = .init;
 pub const INIT_WIN_WIDTH = 800;
 pub const INIT_WIN_HEIGHT = 600;
 
-pub fn main(_: std.process.Init) !void {
+pub fn main(init: std.process.Init) !void {
     const alloc, const is_debug = gpa: {
         break :gpa switch (builtin.mode) {
             .Debug, .ReleaseSafe => .{ debug_alloc.allocator(), true },
@@ -20,8 +20,10 @@ pub fn main(_: std.process.Init) !void {
     };
 
     var engine = try magma.Engine.init(
+        init.io,
+        alloc,
         .{},
-        .{ .name = "Grid", .width = INIT_WIN_WIDTH, .height = INIT_WIN_HEIGHT },
+        .{ .title = "Grid", .width = INIT_WIN_WIDTH, .height = INIT_WIN_HEIGHT },
         .{ .clear_color = .{ .r = 0.09411765, .g = 0.09411765, .b = 0.09411765, .a = 1 } },
     );
     defer engine.deinit();

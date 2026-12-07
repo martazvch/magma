@@ -1,4 +1,6 @@
 const std = @import("std");
+const Io = std.Io;
+const Allocator = std.mem.Allocator;
 const c = @import("c");
 const utils = @import("utils");
 const Error = utils.Error;
@@ -24,18 +26,17 @@ pub const Opts = struct {
     handle_quit: bool = true,
 };
 
-pub const WindowOpts = struct {
-    name: [:0]const u8,
-    width: u32,
-    height: u32,
-    opts: Context.Opts = .{},
-};
-
 pub const RendererOpts = struct {
     clear_color: Color,
 };
 
-pub fn init(opts: Opts, win_opts: WindowOpts, renderer_opts: RendererOpts) Error!Self {
+pub fn init(
+    io: Io,
+    alloc: Allocator,
+    opts: Opts,
+    win_opts: Context.WindowOpts,
+    renderer_opts: RendererOpts,
+) Error!Self {
     var flags: u32 = 0;
     if (opts.video) flags |= c.SDL_INIT_VIDEO;
     if (opts.audio) flags |= c.SDL_INIT_AUDIO;
@@ -47,10 +48,10 @@ pub fn init(opts: Opts, win_opts: WindowOpts, renderer_opts: RendererOpts) Error
 
     try errify(c.SDL_Init(flags));
 
-    var ctx = try Context.init(win_opts.name, win_opts.width, win_opts.height, win_opts.opts);
+    var ctx = try Context.init(io, alloc, win_opts);
     errdefer ctx.deinit();
 
-    const renderer = try Renderer.init(renderer_opts.clear_color);
+    const renderer = try Renderer.init(ctx, renderer_opts.clear_color);
 
     return .{
         .ctx = ctx,
@@ -61,8 +62,10 @@ pub fn init(opts: Opts, win_opts: WindowOpts, renderer_opts: RendererOpts) Error
 }
 
 pub fn deinit(self: *Self) void {
+    self.ctx.waitIdle();
     self.renderer.deinit(self.ctx);
     self.ctx.deinit();
+    c.SDL_Quit();
 }
 
 pub fn pollEvent(self: *Self) ?Event {
@@ -79,6 +82,8 @@ pub fn pollEvent(self: *Self) ?Event {
             self.running = false;
             continue;
         }
+
+        _ = self.renderer.ui.handleEvent(raw);
 
         return ev;
     }

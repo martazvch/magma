@@ -5,6 +5,7 @@ const errify = utils.errify;
 const Error = utils.Error;
 const CmdBuffer = @import("CmdBuffer.zig");
 const Buffer = @import("Buffer.zig");
+const Pipeline = @import("Pipeline.zig");
 
 pass: *c.SDL_GPUComputePass,
 
@@ -25,10 +26,18 @@ comptime {
 
 pub fn begin(cmd: CmdBuffer, bindings: []const Binding) Error!Self {
     return .{
-        .pass = try errify(c.SDL_BeginGPUComputePass(cmd, null, 0, @ptrCast(bindings.ptr), 1)),
+        .pass = try errify(c.SDL_BeginGPUComputePass(cmd, null, 0, @ptrCast(bindings.ptr), bindings.len)),
     };
 }
 
 pub fn end(self: Self) void {
     c.SDL_EndGPUComputePass(self.pass);
+}
+
+pub fn bind(self: Self, pipeline: Pipeline) void {
+    c.SDL_BindGPUComputePipeline(self.pass, pipeline.pipeline);
+}
+
+pub fn dispatch(self: Self, groups_x: u32, groups_y: u32, groups_z: u32) void {
+    c.SDL_DispatchGPUCompute(self.pass, groups_x, groups_y, groups_z);
 }

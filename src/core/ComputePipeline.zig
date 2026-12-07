@@ -55,9 +55,11 @@ pub fn dispatch(
     const pass = try ComputePass.begin(cmd, bindings);
     defer pass.end();
 
-    c.SDL_BindGPUComputePipeline(pass, self.pipeline);
-    c.SDL_PushGPUComputeUniformData(cmd, 0, uniform_data, uniform_size);
+    pass.bind(self.pipeline);
+    cmd.pushComputeUniform(0, uniform_data, uniform_size);
+    // c.SDL_PushGPUComputeUniformData(cmd, 0, uniform_data, uniform_size);
 
-    const groups: u32 = (side_size + self.group - 1) / self.group;
-    c.SDL_DispatchGPUCompute(pass, groups, groups, 1);
+    const groups: u32 = (side_size + self.groups - 1) / self.groups;
+    pass.dispatch(groups, groups, 1);
+    // c.SDL_DispatchGPUCompute(pass.pass, groups, groups, 1);
 }

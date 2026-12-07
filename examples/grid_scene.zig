@@ -13,6 +13,7 @@ const m = @import("math");
 const Plane = magma.geom.Plane;
 const Vertex = magma.geom.Vertex;
 const Mesh = magma.gfx.Mesh;
+const ui = magma.ui;
 
 alloc: Allocator,
 pipeline_fill: magma.Pipeline,
@@ -95,20 +96,21 @@ fn draw(s: *anyopaque, cmd: CmdBuffer, render_pass: RenderPass, state: Scene.Sta
         render_pass.bindPipeline(self.pipeline_fill);
     }
 
-    cmd.pushVertexUniform(&self.uniforms, @intCast(@sizeOf(Uniform)));
+    cmd.pushVertexUniform(0, &self.uniforms, @intCast(@sizeOf(Uniform)));
     self.mesh.draw(render_pass);
 }
 
-fn drawUi(_: *anyopaque) void {
-    // const self: *Self = @ptrCast(@alignCast(s));
+fn drawUi(s: *anyopaque) void {
+    const self: *Self = @ptrCast(@alignCast(s));
+    _ = self; // autofix
 
-    // var float = dvui.floatingWindow(@src(), .{}, .{ .max_size_content = .{ .w = 400, .h = 400 } });
-    // defer float.deinit();
-    //
-    // float.dragAreaSet(dvui.windowHeader(.{ .title = "Floating Window" }));
-    //
-    // var scroll = dvui.scrollArea(@src(), .{}, .{ .expand = .both });
-    // defer scroll.deinit();
+    var float = ui.floatingWindow(@src(), .{}, .{ .max_size_content = .{ .w = 400, .h = 400 } });
+    defer float.deinit();
+
+    float.dragAreaSet(ui.windowHeader(.{ .title = "Floating Window" }));
+
+    var scroll = ui.scrollArea(@src(), .{}, .{ .expand = .both });
+    defer scroll.deinit();
 }
 
 fn deinit(s: *anyopaque, _: Allocator, ctx: Context) void {

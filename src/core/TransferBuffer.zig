@@ -3,7 +3,7 @@ const utils = @import("utils");
 const errify = utils.errify;
 const Error = utils.Error;
 
-buf: *c.SDL_GPUTransferBuffer,
+ptr: *c.SDL_GPUTransferBuffer,
 
 const Self = @This();
 
@@ -15,20 +15,20 @@ pub fn init(device: *c.SDL_GPUDevice, size: u32) Error!Self {
     }));
 
     return .{
-        .buf = buf,
+        .ptr = buf,
     };
 }
 
 pub fn deinit(self: *const Self, device: *c.SDL_GPUDevice) void {
-    c.SDL_ReleaseGPUTransferBuffer(device, self.buf);
+    c.SDL_ReleaseGPUTransferBuffer(device, self.ptr);
 }
 
 pub fn map(self: Self, device: *c.SDL_GPUDevice, cycle: bool) Error![*]u8 {
     return @ptrCast(@alignCast(
-        try errify(c.SDL_MapGPUTransferBuffer(device, self.buf, cycle)),
+        try errify(c.SDL_MapGPUTransferBuffer(device, self.ptr, cycle)),
     ));
 }
 
 pub fn unmap(self: Self, device: *c.SDL_GPUDevice) void {
-    c.SDL_UnmapGPUTransferBuffer(device, self.buf);
+    c.SDL_UnmapGPUTransferBuffer(device, self.ptr);
 }

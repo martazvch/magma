@@ -7,6 +7,7 @@ const Error = utils.Error;
 const errify = utils.errify;
 const Context = @import("Context.zig");
 const Renderer = @import("Renderer.zig");
+const Window = @import("Window.zig");
 const Color = @import("color.zig").Color;
 const Scene = @import("../Scene.zig");
 const Camera = @import("../Camera.zig");
@@ -17,6 +18,7 @@ ctx: Context,
 renderer: Renderer,
 running: bool,
 handle_quit: bool,
+last_time: u64 = 0,
 
 const Self = @This();
 
@@ -34,7 +36,7 @@ pub fn init(
     io: Io,
     alloc: Allocator,
     opts: Opts,
-    win_opts: Context.WindowOpts,
+    win_opts: Window.Opts,
     renderer_opts: RendererOpts,
 ) Error!Self {
     var flags: u32 = 0;
@@ -91,8 +93,21 @@ pub fn pollEvent(self: *Self) ?Event {
     return null;
 }
 
-pub fn beginFrame(self: *Self) Error!Renderer.FrameInfo {
-    return self.renderer.beginFrame(self.ctx);
+pub const Frame = struct {
+    dt: f32,
+    info: Renderer.FrameInfo,
+};
+pub fn beginFrame(self: *Self) Error!Frame {
+    const info = try self.renderer.beginFrame(self.ctx);
+
+    const now = c.SDL_GetTicksNS();
+    const dt = @as(f32, @floatFromInt(now - self.last_time)) / std.time.ns_per_s;
+    self.last_time = now;
+
+    return .{
+        .dt = dt,
+        .info = info,
+    };
 }
 
 pub fn endFrame(self: *Self) Error!void {

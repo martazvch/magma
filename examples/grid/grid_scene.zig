@@ -1,15 +1,14 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-// const utils = @import("utils.zig");
 const magma = @import("magma");
 const CmdBuffer = magma.CmdBuffer;
 const RenderPass = magma.RenderPass;
 const Context = magma.Context;
 const Error = magma.Error;
 const Scene = magma.Scene;
+const Shader = magma.Shader;
 const Camera = magma.Camera;
 const m = @import("math");
-// const dvui = @import("dvui");
 const Plane = magma.geom.Plane;
 const Vertex = magma.geom.Vertex;
 const Mesh = magma.gfx.Mesh;
@@ -20,10 +19,10 @@ pipeline_fill: magma.Pipeline,
 pipeline_line: magma.Pipeline,
 mesh: Mesh,
 orientation: m.Mat4 = .identity,
-spin: m.Vec3 = .zero,
 uniforms: Uniform = .{},
 
 // UI
+quads_count: u32 = QUADS_PER_FACE,
 dirty: bool = false,
 
 const Self = @This();
@@ -47,12 +46,22 @@ var pipeline_desc: magma.Pipeline.Desc = .{
     },
 };
 
+fn embed(comptime name: []const u8, comptime stage: Shader.Stage) Shader.Source {
+    return .{
+        .code = @embedFile(Shader.codePath("shaders", name, stage)),
+        .meta = @embedFile(Shader.metaPath("shaders", name, stage)),
+    };
+}
+
+const vert_shader = embed("grid", .vert);
+const frag_shader = embed("grid", .frag);
+
 pub fn init(alloc: Allocator, ctx: Context) Error!Self {
-    var pipeline_fill = try magma.Pipeline.init(alloc, ctx, "grid", pipeline_desc);
+    var pipeline_fill = try magma.Pipeline.init(alloc, ctx, vert_shader, frag_shader, pipeline_desc);
     errdefer pipeline_fill.deinit(ctx);
 
     pipeline_desc.fill_mode = .line;
-    var pipeline_line = try magma.Pipeline.init(alloc, ctx, "grid", pipeline_desc);
+    var pipeline_line = try magma.Pipeline.init(alloc, ctx, vert_shader, frag_shader, pipeline_desc);
     errdefer pipeline_line.deinit(ctx);
 
     // Copy
@@ -77,10 +86,6 @@ pub fn init(alloc: Allocator, ctx: Context) Error!Self {
 fn update(s: *anyopaque, _: Context, _: CmdBuffer, cam: *const Camera, _: Scene.State) Error!void {
     const self: *Self = @ptrCast(@alignCast(s));
 
-    if (self.dirty) {
-        self.dirty = false;
-    }
-
     self.uniforms = .{
         .mvp = self.orientation.mul(cam.view.mul(cam.proj)),
         .model = self.orientation,
@@ -102,7 +107,6 @@ fn draw(s: *anyopaque, cmd: CmdBuffer, render_pass: RenderPass, state: Scene.Sta
 
 fn drawUi(s: *anyopaque) void {
     const self: *Self = @ptrCast(@alignCast(s));
-    _ = self; // autofix
 
     var float = ui.floatingWindow(@src(), .{}, .{ .max_size_content = .{ .w = 400, .h = 400 } });
     defer float.deinit();
@@ -111,6 +115,18 @@ fn drawUi(s: *anyopaque) void {
 
     var scroll = ui.scrollArea(@src(), .{}, .{ .expand = .both });
     defer scroll.deinit();
+
+    {
+        var count: f32 = @floatFromInt(self.quads_count);
+        const box = ui.box(@src(), .{ .dir = .horizontal }, .{});
+        defer box.deinit();
+
+        ui.label(@src(), "quad count", .{}, .{});
+        if (ui.sliderEntry(@src(), "{d}", .{ .value = &count, .min = 1, .max = 100, .interval = 1 }, .{})) {
+            self.dirty = true;
+            self.quads_count = @intFromFloat(count);
+        }
+    }
 }
 
 fn deinit(s: *anyopaque, _: Allocator, ctx: Context) void {

@@ -21,7 +21,12 @@ pub fn create(ctx: Context) Error!*Self {
     errdefer ctx.alloc.destroy(self);
 
     self.io = ctx.io;
-    self.backend = SDLBackend.init(ctx.io, @ptrCast(ctx.window), @ptrCast(ctx.device), ctx.alloc);
+    self.backend = SDLBackend.init(
+        ctx.io,
+        @ptrCast(ctx.window.ptr),
+        @ptrCast(ctx.device.ptr),
+        ctx.alloc,
+    );
     errdefer self.backend.deinit();
 
     self.win = dvui.Window.init(@src(), ctx.alloc, self.backend.backend(), .{}) catch |e| {

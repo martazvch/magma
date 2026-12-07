@@ -9,7 +9,7 @@ const Context = @import("Context.zig");
 const Renderer = @import("Renderer.zig");
 const GpuTexture = @import("GpuTexture.zig");
 
-pipeline: *c.SDL_GPUGraphicsPipeline,
+ptr: *c.SDL_GPUGraphicsPipeline,
 
 const Self = @This();
 
@@ -89,10 +89,11 @@ pub const VertexInputRate = enum(c_uint) {
 pub fn init(
     alloc: Allocator,
     ctx: Context,
-    comptime shader_name: []const u8,
+    vert_shader: Shader.Source,
+    frag_shader: Shader.Source,
     desc: Desc,
 ) Error!Self {
-    var shader = try Shader.init(ctx.device, alloc, shader_name);
+    var shader = try Shader.init(ctx.device, alloc, vert_shader, frag_shader);
     defer shader.deinit(ctx.device);
 
     var color_target = std.mem.zeroes(c.SDL_GPUColorTargetDescription);
@@ -115,7 +116,7 @@ pub fn init(
     target_info.num_color_targets = 1;
     target_info.color_target_descriptions = &color_target;
     target_info.has_depth_stencil_target = desc.enable_depth_test;
-    target_info.depth_stencil_format = Renderer.DEPTH_FORMAT;
+    target_info.depth_stencil_format = @bitCast(Renderer.DEPTH_FORMAT);
     info.target_info = target_info;
 
     var depth_state = std.mem.zeroes(c.SDL_GPUDepthStencilState);
@@ -134,43 +135,16 @@ pub fn init(
     multisample_state.sample_count = c.SDL_GPU_SAMPLECOUNT_1;
     info.multisample_state = multisample_state;
 
-    const pipeline = try errify(c.SDL_CreateGPUGraphicsPipeline(ctx.device, &info));
+    const pipeline = try errify(c.SDL_CreateGPUGraphicsPipeline(ctx.device.ptr, &info));
 
     return .{
-        .pipeline = pipeline,
+        .ptr = pipeline,
     };
 }
 
 pub fn deinit(self: *Self, ctx: Context) void {
-    c.SDL_ReleaseGPUGraphicsPipeline(ctx.device, self.pipeline);
+    c.SDL_ReleaseGPUGraphicsPipeline(ctx.device.ptr, self.ptr);
 }
-
-// pub const Pipelines = struct {
-//     fill: *c.SDL_GPUGraphicsPipeline,
-//     line: *c.SDL_GPUGraphicsPipeline,
-//
-//     pub fn init(
-//         alloc: Allocator,
-//         ctx: Context,
-//         comptime shader_name: []const u8,
-//         common_desc: Desc,
-//     ) Error!Pipelines {
-//         var desc = common_desc;
-//         desc.fill_mode = c.SDL_GPU_FILLMODE_FILL;
-//
-//         const pipeline_fill = try init(alloc, ctx, shader_name, desc);
-//
-//         desc.fill_mode = c.SDL_GPU_FILLMODE_LINE;
-//         const pipeline_line = try init(alloc, ctx, shader_name, desc);
-//
-//         return .{ .fill = pipeline_fill, .line = pipeline_line };
-//     }
-//
-//     pub fn deinit(self: *Pipelines, ctx: Context) void {
-//         c.SDL_ReleaseGPUGraphicsPipeline(ctx.device, self.fill);
-//         c.SDL_ReleaseGPUGraphicsPipeline(ctx.device, self.line);
-//     }
-// };
 
 // pub const ColorTargetDescription = struct {
 //     format: GpuTexture.Format,

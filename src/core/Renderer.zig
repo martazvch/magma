@@ -2,7 +2,6 @@ const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const builtin = @import("builtin");
-const c = @import("c");
 const utils = @import("utils");
 const errify = utils.errify;
 const Error = utils.Error;
@@ -21,7 +20,7 @@ depth_tex: ?GpuTexture = null,
 frame: Frame = undefined,
 
 const Self = @This();
-pub const DEPTH_FORMAT = c.SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+pub const DEPTH_FORMAT = GpuTexture.Format.d32_float;
 
 const Frame = struct {
     cmd: CmdBuffer,
@@ -98,7 +97,7 @@ pub fn renderScene(
     const swapchain = self.frame.swapchain orelse return;
     try scene.update(ctx, self.frame.cmd, cam, state);
 
-    try self.ui.beginFrame(self.frame.cmd.cmd, swapchain.texture);
+    try self.ui.beginFrame(self.frame.cmd.ptr, swapchain.ptr);
     self.frame.ui_started = true;
     scene.drawUi();
 

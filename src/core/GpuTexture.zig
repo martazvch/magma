@@ -6,7 +6,7 @@ const Context = @import("Context.zig");
 
 width: u32,
 height: u32,
-texture: *c.SDL_GPUTexture,
+ptr: *c.SDL_GPUTexture,
 
 const Self = @This();
 
@@ -42,7 +42,7 @@ pub const SampleCount = enum(c_uint) {
 };
 
 pub fn create(ctx: Context, info: Info) Error!Self {
-    const texture = try errify(c.SDL_CreateGPUTexture(ctx.device, &.{
+    const texture = try errify(c.SDL_CreateGPUTexture(ctx.device.ptr, &.{
         .type = @backingInt(info.type),
         .format = @backingInt(info.format),
         .usage = @backingInt(info.usage),
@@ -57,10 +57,10 @@ pub fn create(ctx: Context, info: Info) Error!Self {
     return .{
         .width = info.width,
         .height = info.height,
-        .texture = texture,
+        .ptr = texture,
     };
 }
 
 pub fn destroy(self: Self, ctx: Context) void {
-    c.SDL_ReleaseGPUTexture(ctx.device, self.texture);
+    c.SDL_ReleaseGPUTexture(ctx.device.ptr, self.ptr);
 }

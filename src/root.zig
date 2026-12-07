@@ -5,6 +5,7 @@ pub const Pipeline = @import("core/Pipeline.zig");
 pub const CmdBuffer = @import("core/CmdBuffer.zig");
 pub const RenderPass = @import("core/RenderPass.zig");
 pub const Context = @import("core/Context.zig");
+pub const Shader = @import("core/Shader.zig");
 pub const Camera = @import("Camera.zig");
 pub const geom = @import("geom/geom.zig");
 pub const Scene = @import("Scene.zig");

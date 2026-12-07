@@ -3,7 +3,7 @@ const utils = @import("utils");
 const errify = utils.errify;
 const Error = utils.Error;
 
-buffer: *c.SDL_GPUBuffer,
+ptr: *c.SDL_GPUBuffer,
 
 const Self = @This();
 
@@ -25,10 +25,10 @@ pub fn init(device: *c.SDL_GPUDevice, size: u32, usage: Usage) Error!Self {
     }));
 
     return .{
-        .buffer = buffer,
+        .ptr = buffer,
     };
 }
 
 pub fn deinit(self: *const Self, device: *c.SDL_GPUDevice) void {
-    c.SDL_ReleaseGPUBuffer(device, self.buffer);
+    c.SDL_ReleaseGPUBuffer(device, self.ptr);
 }

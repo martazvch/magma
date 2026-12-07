@@ -8,7 +8,7 @@ const CmdBuffer = @import("CmdBuffer.zig");
 const Shader = @import("Shader.zig");
 const ComputePass = @import("ComputePass.zig");
 
-pipeline: *c.SDL_GPUComputePipeline,
+ptr: *c.SDL_GPUComputePipeline,
 /// Must match local_size_x / local_size_y in the shader
 groups: u32,
 
@@ -35,13 +35,13 @@ pub fn init(
     const pipeline = try errify(c.SDL_CreateGPUComputePipeline(ctx.device, &info));
 
     return .{
-        .pipeline = pipeline,
+        .ptr = pipeline,
         .groups = groups,
     };
 }
 
 pub fn deinit(self: Self, ctx: Context) void {
-    c.SDL_ReleaseGPUComputePipeline(ctx.device, self.pipeline);
+    c.SDL_ReleaseGPUComputePipeline(ctx.device, self.ptr);
 }
 
 pub fn dispatch(
@@ -55,11 +55,9 @@ pub fn dispatch(
     const pass = try ComputePass.begin(cmd, bindings);
     defer pass.end();
 
-    pass.bind(self.pipeline);
+    pass.bind(self.ptr);
     cmd.pushComputeUniform(0, uniform_data, uniform_size);
-    // c.SDL_PushGPUComputeUniformData(cmd, 0, uniform_data, uniform_size);
 
     const groups: u32 = (side_size + self.groups - 1) / self.groups;
     pass.dispatch(groups, groups, 1);
-    // c.SDL_DispatchGPUCompute(pass.pass, groups, groups, 1);
 }

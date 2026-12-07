@@ -5,30 +5,30 @@ const errify = utils.errify;
 const Error = utils.Error;
 const Context = @import("Context.zig");
 
-cmd: *c.SDL_GPUCommandBuffer,
+ptr: *c.SDL_GPUCommandBuffer,
 
 const Self = @This();
 
 pub fn create(ctx: Context) Error!Self {
-    const cmd = try errify(c.SDL_AcquireGPUCommandBuffer(ctx.device));
+    const cmd = try errify(c.SDL_AcquireGPUCommandBuffer(ctx.device.ptr));
 
     return .{
-        .cmd = cmd,
+        .ptr = cmd,
     };
 }
 
 pub fn submit(self: *const Self) Error!void {
-    try errify(c.SDL_SubmitGPUCommandBuffer(self.cmd));
+    try errify(c.SDL_SubmitGPUCommandBuffer(self.ptr));
 }
 
 pub fn cancel(self: *const Self) Error!void {
-    try errify(c.SDL_CancelGPUCommandBuffer(self.cmd));
+    try errify(c.SDL_CancelGPUCommandBuffer(self.ptr));
 }
 
 pub fn pushVertexUniform(self: Self, slot: u32, data: *anyopaque, size: u32) void {
-    c.SDL_PushGPUVertexUniformData(self.cmd, slot, data, size);
+    c.SDL_PushGPUVertexUniformData(self.ptr, slot, data, size);
 }
 
 pub fn pushComputeUniform(self: Self, slot: u32, data: *anyopaque, size: u32) void {
-    c.SDL_PushGPUComputeUniformData(self.cmd, slot, data, size);
+    c.SDL_PushGPUComputeUniformData(self.ptr, slot, data, size);
 }

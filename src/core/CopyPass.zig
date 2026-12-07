@@ -7,18 +7,18 @@ const CmdBuffer = @import("CmdBuffer.zig");
 const Buffer = @import("Buffer.zig");
 const TransferBuffer = @import("TransferBuffer.zig");
 
-pass: *c.SDL_GPUCopyPass,
+ptr: *c.SDL_GPUCopyPass,
 
 const Self = @This();
 
 pub fn begin(cmd: CmdBuffer) Error!Self {
     return .{
-        .pass = try errify(c.SDL_BeginGPUCopyPass(cmd.cmd)),
+        .ptr = try errify(c.SDL_BeginGPUCopyPass(cmd.ptr)),
     };
 }
 
 pub fn end(self: Self) void {
-    c.SDL_EndGPUCopyPass(self.pass);
+    c.SDL_EndGPUCopyPass(self.ptr);
 }
 
 pub fn upload(
@@ -30,9 +30,9 @@ pub fn upload(
     cycle: bool,
 ) void {
     c.SDL_UploadToGPUBuffer(
-        self.pass,
-        &.{ .transfer_buffer = transfer.buf, .offset = @intCast(offset) },
-        &.{ .buffer = dst.buffer, .offset = 0, .size = @intCast(size) },
+        self.ptr,
+        &.{ .transfer_buffer = transfer.ptr, .offset = @intCast(offset) },
+        &.{ .buffer = dst.ptr, .offset = 0, .size = @intCast(size) },
         cycle,
     );
 }

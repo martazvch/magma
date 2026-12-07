@@ -85,7 +85,7 @@ fn buildExamples(
 ) void {
     inline for (&.{"grid"}) |name| {
         const mod = b.createModule(.{
-            .root_source_file = b.path("examples/" ++ name ++ ".zig"),
+            .root_source_file = b.path("examples/" ++ name ++ std.fs.path.sep_str ++ name ++ ".zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{

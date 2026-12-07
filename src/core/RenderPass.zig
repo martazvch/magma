@@ -10,7 +10,7 @@ const Buffer = @import("Buffer.zig");
 const Pipeline = @import("Pipeline.zig");
 const TransferBuffer = @import("TransferBuffer.zig");
 
-pass: *c.SDL_GPURenderPass,
+ptr: *c.SDL_GPURenderPass,
 
 const Self = @This();
 
@@ -50,7 +50,7 @@ pub fn begin(
     stencil_info: DepthStencilTargetInfo,
 ) Error!Self {
     var target = std.mem.zeroes(c.SDL_GPUColorTargetInfo);
-    target.texture = color_info.texture.texture;
+    target.texture = color_info.texture.ptr;
     @memcpy(
         std.mem.asBytes(&target.clear_color),
         std.mem.asBytes(&color_info.clear_color),
@@ -59,7 +59,7 @@ pub fn begin(
     target.store_op = @backingInt(color_info.store_op);
 
     var depth = std.mem.zeroes(c.SDL_GPUDepthStencilTargetInfo);
-    depth.texture = stencil_info.texture.texture;
+    depth.texture = stencil_info.texture.ptr;
     depth.clear_depth = stencil_info.clear_depth;
     depth.load_op = @backingInt(stencil_info.load_op);
     depth.store_op = @backingInt(stencil_info.store_op);
@@ -67,29 +67,29 @@ pub fn begin(
     depth.stencil_store_op = @backingInt(stencil_info.stencil_store_op);
     depth.cycle = stencil_info.cycle;
 
-    const pass = try errify(c.SDL_BeginGPURenderPass(cmd.cmd, &target, 1, &depth));
+    const pass = try errify(c.SDL_BeginGPURenderPass(cmd.ptr, &target, 1, &depth));
 
     return .{
-        .pass = pass,
+        .ptr = pass,
     };
 }
 
 pub fn end(self: Self) void {
-    c.SDL_EndGPURenderPass(self.pass);
+    c.SDL_EndGPURenderPass(self.ptr);
 }
 
 // ---------
 //  Binding
 // ---------
 pub fn bindPipeline(self: Self, pipeline: Pipeline) void {
-    c.SDL_BindGPUGraphicsPipeline(self.pass, pipeline.pipeline);
+    c.SDL_BindGPUGraphicsPipeline(self.ptr, pipeline.ptr);
 }
 
 pub fn bindVertex(self: Self, buffer: Buffer) void {
     c.SDL_BindGPUVertexBuffers(
-        self.pass,
+        self.ptr,
         0,
-        &[_]c.SDL_GPUBufferBinding{.{ .buffer = buffer.buffer, .offset = 0 }},
+        &[_]c.SDL_GPUBufferBinding{.{ .buffer = buffer.ptr, .offset = 0 }},
         1,
     );
 }
@@ -101,8 +101,8 @@ pub const ElemSize = enum(c_uint) {
 
 pub fn bindIndex(self: Self, buffer: Buffer, elem_size: ElemSize) void {
     c.SDL_BindGPUIndexBuffer(
-        self.pass,
-        &.{ .buffer = buffer.buffer, .offset = 0 },
+        self.ptr,
+        &.{ .buffer = buffer.ptr, .offset = 0 },
         @backingInt(elem_size),
     );
 }
@@ -111,5 +111,5 @@ pub fn bindIndex(self: Self, buffer: Buffer, elem_size: ElemSize) void {
 //  Drawing
 // ---------
 pub fn drawIndexed(self: Self, count: u32) void {
-    c.SDL_DrawGPUIndexedPrimitives(self.pass, count, 1, 0, 0, 0);
+    c.SDL_DrawGPUIndexedPrimitives(self.ptr, count, 1, 0, 0, 0);
 }

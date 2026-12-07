@@ -23,11 +23,11 @@ pub fn create(
     vertices: []const Vertex,
     indices: []const u32,
 ) Error!Self {
-    const vertex = try Buffer.init(ctx.device, @intCast(@sizeOf(Vertex) * vertices.len), .{ .vertex = true });
-    errdefer vertex.deinit(ctx.device);
+    const vertex = try Buffer.init(ctx.device.ptr, @intCast(@sizeOf(Vertex) * vertices.len), .{ .vertex = true });
+    errdefer vertex.deinit(ctx.device.ptr);
 
-    const index = try Buffer.init(ctx.device, @intCast(@sizeOf(u32) * indices.len), .{ .index = true });
-    errdefer index.deinit(ctx.device);
+    const index = try Buffer.init(ctx.device.ptr, @intCast(@sizeOf(u32) * indices.len), .{ .index = true });
+    errdefer index.deinit(ctx.device.ptr);
 
     try upload(ctx, cmd, &.{
         .{ .dst = vertex, .bytes = std.mem.sliceAsBytes(vertices) },
@@ -43,8 +43,8 @@ pub fn create(
 }
 
 pub fn deinit(self: Self, ctx: Context) void {
-    self.vertex.deinit(ctx.device);
-    self.index.deinit(ctx.device);
+    self.vertex.deinit(ctx.device.ptr);
+    self.index.deinit(ctx.device.ptr);
 }
 
 /// Binds the mesh and draws it with the pipeline already bound
@@ -63,17 +63,17 @@ pub fn upload(ctx: Context, cmd: CmdBuffer, uploads: []const Upload) Error!void 
     var total: u32 = 0;
     for (uploads) |u| total += @intCast(u.bytes.len);
 
-    const trans = try TransferBuffer.init(ctx.device, total);
-    defer trans.deinit(ctx.device);
+    const trans = try TransferBuffer.init(ctx.device.ptr, total);
+    defer trans.deinit(ctx.device.ptr);
 
-    const data = try trans.map(ctx.device, false);
+    const data = try trans.map(ctx.device.ptr, false);
 
     var offset: usize = 0;
     for (uploads) |u| {
         @memcpy(data[offset..][0..u.bytes.len], u.bytes);
         offset += u.bytes.len;
     }
-    trans.unmap(ctx.device);
+    trans.unmap(ctx.device.ptr);
 
     const copy_pass = try CopyPass.begin(cmd);
     defer copy_pass.end();

@@ -1,6 +1,4 @@
 const std = @import("std");
-const builtin = @import("builtin");
-const Io = std.Io;
 const magma = @import("magma");
 
 pub const INIT_WIN_WIDTH = 800;
@@ -25,7 +23,6 @@ pub fn main(init: std.process.Init) !void {
 
     while (engine.running) {
         const frame_info = try engine.beginFrame();
-
         try engine.ctx.window.setTitle("Grid - dt: {}", .{frame_info.dt});
 
         while (engine.pollEvent()) |ev| {

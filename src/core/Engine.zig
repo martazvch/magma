@@ -85,6 +85,15 @@ pub fn pollEvent(self: *Self) ?Event {
             continue;
         }
 
+        switch (ev) {
+            .quit => {
+                if (self.handle_quit) self.running = false;
+                continue;
+            },
+            .unknown => continue,
+            else => {},
+        }
+
         _ = self.renderer.ui.handleEvent(raw);
 
         return ev;
@@ -115,5 +124,6 @@ pub fn endFrame(self: *Self) Error!void {
 }
 
 pub fn renderScene(self: *Self, scene: *Scene, camera: *Camera, state: Scene.State) Error!void {
+    camera.update();
     try self.renderer.renderScene(scene, camera, state, self.ctx);
 }

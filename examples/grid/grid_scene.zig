@@ -137,7 +137,7 @@ fn drawUi(s: *anyopaque) void {
     }
 }
 
-fn deinit(s: *anyopaque, _: Allocator, ctx: Context) void {
+fn deinit(s: *anyopaque, ctx: Context) void {
     const self: *Self = @ptrCast(@alignCast(s));
 
     self.mesh.deinit(ctx);

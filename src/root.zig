@@ -7,6 +7,7 @@ pub const RenderPass = @import("core/RenderPass.zig");
 pub const Context = @import("core/Context.zig");
 pub const Shader = @import("core/Shader.zig");
 pub const Camera = @import("Camera.zig");
+pub const CameraController = @import("CameraController.zig");
 pub const geom = @import("geom/geom.zig");
 pub const Scene = @import("Scene.zig");
 pub const gfx = @import("gfx/gfx.zig");

@@ -58,12 +58,18 @@ pub const MouseButton = enum(u8) {
 };
 
 pub const MouseWheel = struct {
+    /// Amount scrolled horizontally, positive to the right
+    dx: f32,
+    /// Amount scrolled vertically, positive to the bottom
+    dy: f32,
+    /// Integer amount scrolled horizontally, positive to the right
+    dxi: i32,
+    /// Integer amount scrolled vertically, positive to the bottom
+    dyi: i32,
+    /// Mouse x position relative to the window
     x: f32,
+    /// Mouse y position relative to the window
     y: f32,
-    integer_x: i32,
-    integer_y: i32,
-    mouse_x: f32,
-    mouse_y: f32,
     flipped: bool,
 };
 
@@ -439,12 +445,12 @@ pub fn fromSdl(ev: c.SDL_Event) Event {
         c.SDL_EVENT_MOUSE_BUTTON_UP => .{ .mouse_button_up = mapMouseButtonEvent(ev.button) },
 
         c.SDL_EVENT_MOUSE_WHEEL => .{ .mouse_wheel = .{
-            .x = ev.wheel.x,
-            .y = ev.wheel.y,
-            .integer_x = ev.wheel.integer_x,
-            .integer_y = ev.wheel.integer_y,
-            .mouse_x = ev.wheel.mouse_x,
-            .mouse_y = ev.wheel.mouse_y,
+            .dx = ev.wheel.x,
+            .dy = ev.wheel.y,
+            .dxi = ev.wheel.integer_x,
+            .dyi = ev.wheel.integer_y,
+            .x = ev.wheel.mouse_x,
+            .y = ev.wheel.mouse_y,
             .flipped = ev.wheel.direction == c.SDL_MOUSEWHEEL_FLIPPED,
         } },
 

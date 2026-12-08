@@ -9,9 +9,9 @@ pan_speed: f32 = 0.1,
 
 const Self = @This();
 
-pub fn init(width: u32, height: u32) Self {
+pub fn init(width: u32, height: u32, opts: Camera.Opts) Self {
     return .{
-        .camera = .init(width, height),
+        .camera = .init(width, height, opts),
     };
 }
 

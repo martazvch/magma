@@ -32,7 +32,7 @@ pub fn init(
     info.threadcount_y = groups;
     info.threadcount_z = 1;
 
-    const pipeline = try errify(c.SDL_CreateGPUComputePipeline(ctx.device, &info));
+    const pipeline = try errify(c.SDL_CreateGPUComputePipeline(ctx.device.ptr, &info));
 
     return .{
         .ptr = pipeline,
@@ -41,22 +41,22 @@ pub fn init(
 }
 
 pub fn deinit(self: Self, ctx: Context) void {
-    c.SDL_ReleaseGPUComputePipeline(ctx.device, self.ptr);
+    c.SDL_ReleaseGPUComputePipeline(ctx.device.ptr, self.ptr);
 }
 
 pub fn dispatch(
     self: Self,
     cmd: CmdBuffer,
     bindings: []const ComputePass.Binding,
-    uniform_data: *anyopaque,
+    uniform_data: *const anyopaque,
     uniform_size: usize,
     side_size: u32,
 ) Error!void {
     const pass = try ComputePass.begin(cmd, bindings);
     defer pass.end();
 
-    pass.bind(self.ptr);
-    cmd.pushComputeUniform(0, uniform_data, uniform_size);
+    pass.bind(self);
+    cmd.pushComputeUniform(0, uniform_data, @intCast(uniform_size));
 
     const groups: u32 = (side_size + self.groups - 1) / self.groups;
     pass.dispatch(groups, groups, 1);

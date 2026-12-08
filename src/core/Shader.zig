@@ -37,6 +37,7 @@ pub const Source = struct {
 pub const Stage = enum {
     vert,
     frag,
+    comp,
 };
 
 pub fn init(device: Device, alloc: Allocator, src: Source, stage: Stage) Error!Self {

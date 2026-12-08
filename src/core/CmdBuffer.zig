@@ -25,10 +25,10 @@ pub fn cancel(self: *const Self) Error!void {
     try errify(c.SDL_CancelGPUCommandBuffer(self.ptr));
 }
 
-pub fn pushVertexUniform(self: Self, slot: u32, data: *anyopaque, size: u32) void {
+pub fn pushVertexUniform(self: Self, slot: u32, data: *const anyopaque, size: u32) void {
     c.SDL_PushGPUVertexUniformData(self.ptr, slot, data, size);
 }
 
-pub fn pushComputeUniform(self: Self, slot: u32, data: *anyopaque, size: u32) void {
+pub fn pushComputeUniform(self: Self, slot: u32, data: *const anyopaque, size: u32) void {
     c.SDL_PushGPUComputeUniformData(self.ptr, slot, data, size);
 }

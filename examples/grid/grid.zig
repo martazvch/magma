@@ -10,7 +10,7 @@ pub fn main(init: std.process.Init) !void {
         init.gpa,
         .{},
         .{ .title = "Grid", .width = INIT_WIN_WIDTH, .height = INIT_WIN_HEIGHT },
-        .{ .clear_color = .{ .r = 0.09411765, .g = 0.09411765, .b = 0.09411765, .a = 1 } },
+        .{ .clear_color = .{ .r = 0.094, .g = 0.094, .b = 0.094, .a = 1 } },
     );
     defer engine.deinit();
 
@@ -19,11 +19,15 @@ pub fn main(init: std.process.Init) !void {
     defer scene.deinit(engine.ctx);
 
     var state: magma.Scene.State = .{};
-    var camera: magma.Camera = .init(INIT_WIN_WIDTH, INIT_WIN_HEIGHT);
+    var camera: magma.Camera = .init(
+        INIT_WIN_WIDTH,
+        INIT_WIN_HEIGHT,
+        .{ .distance = 2.5, .pitch = 45 },
+    );
 
     while (engine.running) {
-        const frame_info = try engine.beginFrame();
-        try engine.ctx.window.setTitle("Grid - dt: {}", .{frame_info.dt});
+        const frame = try engine.beginFrame();
+        try engine.ctx.window.setTitle("Grid - dt: {}", .{frame.dt});
 
         while (engine.pollEvent()) |ev| {
             switch (ev) {

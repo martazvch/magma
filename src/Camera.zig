@@ -15,16 +15,27 @@ dirty: bool,
 
 const Self = @This();
 const UP = m.Vec3.unitY;
+const near: f32 = 0.1;
+const far: f32 = 100;
 
-pub fn init(win_w: u32, win_h: u32) Self {
+pub const Opts = struct {
+    distance: f32 = 3,
+    /// Yaw in degrees
+    yaw: f32 = 90,
+    /// Pitch in degrees
+    pitch: f32 = 20,
+    /// Fov in degrees
+    fov: f32 = 60,
+};
+pub fn init(win_w: u32, win_h: u32, opts: Opts) Self {
     var self: Self = .{
         .pos = .zero,
-        .yaw = m.d2r(90),
-        .pitch = m.d2r(20),
+        .yaw = m.d2r(opts.yaw),
+        .pitch = m.d2r(opts.pitch),
         .pivot = .zero,
         .dir = .zero,
-        .fov = m.d2r(60),
-        .distance = 5,
+        .fov = m.d2r(opts.fov),
+        .distance = opts.distance,
         .view = .identity,
         .proj = .identity,
         .aspect = 0,
@@ -46,7 +57,7 @@ pub fn update(self: *Self) void {
     self.dirty = false;
     self.orbit();
     self.view = .createLookAt(self.pos, self.pivot, UP);
-    self.proj = .createPerspective(self.fov, self.aspect, 0.1, 100.0);
+    self.updateProj();
 }
 
 pub fn rotate(self: *Self, yaw: f32, pitch: f32) void {
@@ -70,8 +81,9 @@ pub fn pan(self: *Self, dx: f32, dy: f32) void {
 
     // Scale pan speed by distance so it feels consistent
     const world_per_pix = 2 * self.distance * @tan(self.fov / 2) / @as(f32, @floatFromInt(self.vp_h));
-    const scale = self.distance * world_per_pix;
-    self.pivot = self.pivot.add(vecs.right.scale(-dx * scale)).add(vecs.up.scale(dy * scale));
+    self.pivot = self.pivot
+        .add(vecs.right.scale(-dx * world_per_pix))
+        .add(vecs.up.scale(dy * world_per_pix));
 }
 
 pub fn orbit(self: *Self) void {
@@ -92,13 +104,19 @@ pub fn zoom(self: *Self, delta: f32) void {
 }
 
 pub fn resize(self: *Self, w: u32, h: u32) void {
+    if (w == 0 or h == 0) return;
+
     self.vp_h = h;
     self.updateAspect(w, h);
     self.updateProj();
 }
 
 fn updateProj(self: *Self) void {
-    self.proj = .createPerspective(self.fov, self.aspect, 0.1, 100.0);
+    self.proj = .createPerspective(self.fov, self.aspect, near, far);
+
+    // remap depth to [0, 1]
+    self.proj.fields[2][2] = -far / (far - near);
+    self.proj.fields[3][2] = -(far * near) / (far - near);
 }
 
 fn updateAspect(self: *Self, w: u32, h: u32) void {
@@ -113,8 +131,8 @@ fn toVec3(self: Self) struct { right: m.Vec3, up: m.Vec3, forward: m.Vec3 } {
     const up = right.cross(forward).normalize();
 
     return .{
-        .right = .new(right.x, right.y, right.z),
-        .up = .new(up.x, up.y, up.z),
-        .forward = .new(forward.x, forward.y, forward.z),
+        .right = right,
+        .up = up,
+        .forward = forward,
     };
 }

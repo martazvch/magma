@@ -55,7 +55,7 @@ pub fn beginFrame(
 
     // DVUI scissor is in physical pixels. Keep it in sync with the actual swapchain
     // texture size acquired this frame to avoid "scissor exceeds render target" on resize
-    self.backend.current_render_target_size = .{ .w = @floatFromInt(width), .h = @floatFromInt(height) };
+    self.backend.swapchain_size = .{ .w = @floatFromInt(width), .h = @floatFromInt(height) };
 
     const now = std.Io.Clock.boot.now(self.io);
 

@@ -7,8 +7,7 @@ const Device = @import("Device.zig");
 const errify = utils.errify;
 const Error = utils.Error;
 
-vert: *c.SDL_GPUShader,
-frag: *c.SDL_GPUShader,
+ptr: *c.SDL_GPUShader,
 
 const Self = @This();
 
@@ -19,14 +18,14 @@ pub const FORMAT = switch (builtin.os.tag) {
     else => |os| @compileError("unsupported OS: " ++ os),
 };
 
+pub const ENTRY_POINT = if (builtin.os.tag == .macos) "main0" else "main";
+
 const extension = switch (builtin.os.tag) {
     .linux => "spv",
     .macos => "msl",
     .windows => "dxil",
     else => @compileError("OS not supported"),
 };
-
-pub const ENTRY_POINT = if (builtin.os.tag == .macos) "main0" else "main";
 
 /// Embedded shader bytes (caller does @embedFile, so paths resolve relative to caller)
 pub const Source = struct {
@@ -35,37 +34,21 @@ pub const Source = struct {
     meta: []const u8,
 };
 
-/// Comptime paths for the current OS/format. Use these with @embedFile at the call site.
-pub fn codePath(comptime dir: []const u8, comptime name: []const u8, comptime stage: Stage) []const u8 {
-    return dir ++ "/" ++ extension ++ "/" ++ name ++ "." ++ @tagName(stage) ++ "." ++ extension;
-}
-
-pub fn metaPath(comptime dir: []const u8, comptime name: []const u8, comptime stage: Stage) []const u8 {
-    return dir ++ "/json/" ++ name ++ "." ++ @tagName(stage) ++ ".json";
-}
-
-/// Path must be the path to shader folder, containing src/, msl/, dxil/, spv/ folders
-/// After, you must give the name of the shader you want to use
-/// This is done like this to automatically detect correct file extensions based on OS and stage
-pub fn init(device: Device, alloc: Allocator, vert_src: Source, frag_src: Source) Error!Self {
-    const vert = try createShader(device.ptr, alloc, vert_src, .vert);
-    errdefer c.SDL_ReleaseGPUShader(device.ptr, vert);
-
-    return .{
-        .vert = vert,
-        .frag = try createShader(device.ptr, alloc, frag_src, .frag),
-    };
-}
-
-pub fn deinit(self: *Self, device: Device) void {
-    c.SDL_ReleaseGPUShader(device.ptr, self.vert);
-    c.SDL_ReleaseGPUShader(device.ptr, self.frag);
-}
-
 pub const Stage = enum {
     vert,
     frag,
 };
+
+pub fn init(device: Device, alloc: Allocator, src: Source, stage: Stage) Error!Self {
+    return .{
+        .ptr = try createShader(device.ptr, alloc, src, stage),
+    };
+}
+
+pub fn deinit(self: *Self, device: Device) void {
+    c.SDL_ReleaseGPUShader(device.ptr, self.ptr);
+}
+
 const ShaderInfo = struct {
     samplers: u32,
     storage_textures: u32,
@@ -107,4 +90,14 @@ fn createShader(device: *c.SDL_GPUDevice, alloc: Allocator, src: Source, stage: 
     };
 
     return errify(c.SDL_CreateGPUShader(device, &shader_info));
+}
+
+const sep = std.fs.path.sep_str;
+
+pub fn codePath(comptime dir: []const u8, comptime name: []const u8, comptime stage: Stage) []const u8 {
+    return dir ++ sep ++ extension ++ sep ++ name ++ "." ++ @tagName(stage) ++ "." ++ extension;
+}
+
+pub fn metaPath(comptime dir: []const u8, comptime name: []const u8, comptime stage: Stage) []const u8 {
+    return dir ++ sep ++ "json" ++ sep ++ name ++ "." ++ @tagName(stage) ++ ".json";
 }

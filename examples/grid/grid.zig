@@ -16,7 +16,7 @@ pub fn main(init: std.process.Init) !void {
 
     var grid_scene = try @import("grid_scene.zig").init(engine.ctx);
     var scene = grid_scene.scene();
-    defer scene.deinit(init.gpa, engine.ctx);
+    defer scene.deinit(engine.ctx);
 
     var state: magma.Scene.State = .{};
     var camera: magma.Camera = .init(INIT_WIN_WIDTH, INIT_WIN_HEIGHT);

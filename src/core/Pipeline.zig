@@ -88,20 +88,23 @@ pub const VertexInputRate = enum(c_uint) {
 
 pub fn init(
     ctx: Context,
-    vert_shader: Shader.Source,
-    frag_shader: Shader.Source,
+    vert_src: Shader.Source,
+    frag_src: Shader.Source,
     desc: Desc,
 ) Error!Self {
-    var shader = try Shader.init(ctx.device, ctx.alloc, vert_shader, frag_shader);
-    defer shader.deinit(ctx.device);
+    var vert_shader = try Shader.init(ctx.device, ctx.alloc, vert_src, .vert);
+    defer vert_shader.deinit(ctx.device);
+
+    var frag_shader = try Shader.init(ctx.device, ctx.alloc, frag_src, .frag);
+    defer frag_shader.deinit(ctx.device);
 
     var color_target = std.mem.zeroes(c.SDL_GPUColorTargetDescription);
     color_target.format = ctx.format;
     color_target.blend_state = std.mem.zeroes(c.SDL_GPUColorTargetBlendState);
 
     var info = std.mem.zeroes(c.SDL_GPUGraphicsPipelineCreateInfo);
-    info.vertex_shader = shader.vert;
-    info.fragment_shader = shader.frag;
+    info.vertex_shader = vert_shader.ptr;
+    info.fragment_shader = frag_shader.ptr;
     info.primitive_type = c.SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
 
     info.vertex_input_state = .{

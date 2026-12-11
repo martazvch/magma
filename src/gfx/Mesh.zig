@@ -5,40 +5,57 @@ const Error = utils.Error;
 const Buffer = @import("../core/Buffer.zig");
 const TransferBuffer = @import("../core/TransferBuffer.zig");
 const Context = @import("../core/Context.zig");
-const Vertex = @import("../geom/vertex.zig").Vertex;
 const RenderPass = @import("../core/RenderPass.zig");
 const CopyPass = @import("../core/CopyPass.zig");
 const CmdBuffer = @import("../core/CmdBuffer.zig");
+const geom = @import("../geom/geom.zig");
+const Vertex = geom.Vertex;
+const Plane = geom.Plane;
 
-vertex: Buffer,
 index: Buffer,
-vertex_count: u32,
+vertex: Buffer,
 index_count: u32,
+vertex_count: u32,
 
 const Self = @This();
 
-pub fn create(
-    ctx: Context,
-    cmd: CmdBuffer,
-    vertices: []const Vertex,
-    indices: []const u32,
-) Error!Self {
-    const vertex = try Buffer.init(ctx, @intCast(@sizeOf(Vertex) * vertices.len), .{ .vertex = true });
+pub const Kind = union(enum) {
+    plane: Plane.Opts,
+    any: geom.Data,
+};
+pub fn init(ctx: Context, cmd: CmdBuffer, kind: Kind) Error!Self {
+    var data, const owned = switch (kind) {
+        .plane => |opts| .{ geom.Plane.init(ctx.alloc, opts), true },
+        .any => |data| .{ data, false },
+    };
+    defer if (owned) {
+        data.deinit(ctx.alloc);
+    };
+
+    const vertex = try Buffer.init(
+        ctx,
+        @intCast(@sizeOf(Vertex) * data.vertices.len),
+        .{ .vertex = true },
+    );
     errdefer vertex.deinit(ctx);
 
-    const index = try Buffer.init(ctx, @intCast(@sizeOf(u32) * indices.len), .{ .index = true });
+    const index = try Buffer.init(
+        ctx,
+        @intCast(@sizeOf(geom.Data.Index) * data.indices.len),
+        .{ .index = true },
+    );
     errdefer index.deinit(ctx);
 
-    try upload(ctx, cmd, &.{
-        .{ .dst = vertex, .bytes = std.mem.sliceAsBytes(vertices) },
-        .{ .dst = index, .bytes = std.mem.sliceAsBytes(indices) },
+    try cmd.upload(ctx, &.{
+        .{ .dst = vertex, .bytes = std.mem.sliceAsBytes(data.vertices) },
+        .{ .dst = index, .bytes = std.mem.sliceAsBytes(data.indices) },
     });
 
     return .{
         .vertex = vertex,
         .index = index,
-        .vertex_count = @intCast(vertices.len),
-        .index_count = @intCast(indices.len),
+        .vertex_count = @intCast(data.vertices.len),
+        .index_count = @intCast(data.indices.len),
     };
 }
 
@@ -52,36 +69,4 @@ pub fn draw(self: Self, pass: RenderPass) void {
     pass.bindVertex(self.vertex);
     pass.bindIndex(self.index, .@"32");
     pass.drawIndexed(self.index_count);
-}
-
-pub const Upload = struct {
-    dst: Buffer,
-    bytes: []const u8,
-};
-
-pub fn upload(ctx: Context, cmd: CmdBuffer, uploads: []const Upload) Error!void {
-    var total: u32 = 0;
-    for (uploads) |u| total += @intCast(u.bytes.len);
-
-    const trans = try TransferBuffer.init(ctx, total);
-    defer trans.deinit(ctx);
-
-    const data = try trans.map(ctx, false);
-
-    var offset: usize = 0;
-    for (uploads) |u| {
-        @memcpy(data[offset..][0..u.bytes.len], u.bytes);
-        offset += u.bytes.len;
-    }
-    trans.unmap(ctx);
-
-    const copy_pass = try CopyPass.begin(cmd);
-    defer copy_pass.end();
-
-    offset = 0;
-    for (uploads) |u| {
-        const size: u32 = @intCast(u.bytes.len);
-        copy_pass.upload(trans, offset, u.dst, size, false);
-        offset += u.bytes.len;
-    }
 }

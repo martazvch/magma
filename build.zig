@@ -84,7 +84,7 @@ fn buildExamples(
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.Optimize,
 ) void {
-    inline for (&.{ "grid", "grid_comp" }) |name| {
+    inline for (&.{ "plane", "terrain" }) |name| {
         if (builtin.os.tag == .macos or builtin.os.tag == .linux) {
             _ = b.run(&.{ "sh", "build_shaders.sh", "examples/" ++ name ++ "/shaders" });
         }

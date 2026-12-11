@@ -12,14 +12,13 @@ const m = @import("math");
 const Plane = magma.geom.Plane;
 const Vertex = magma.geom.Vertex;
 const Mesh = magma.gfx.Mesh;
-const PlaneGen = magma.gfx.PlaneGen;
+const MeshCompute = magma.gfx.MeshCompute;
 const ui = magma.ui;
 
 alloc: Allocator,
 pipeline_fill: magma.Pipeline,
 pipeline_line: magma.Pipeline,
-mesh: Mesh,
-gen: PlaneGen,
+gen: MeshCompute,
 orientation: m.Mat4 = .identity,
 uniforms: Uniform = .{},
 
@@ -27,6 +26,8 @@ uniforms: Uniform = .{},
 quad_count: u32 = QUADS_PER_FACE,
 amplitude: f32 = 0.05,
 frequency: f32 = 1.5,
+water_height: f32 = 0,
+rock_slant: f32 = 20,
 rebuild: bool = false,
 regen: bool = false,
 
@@ -37,8 +38,22 @@ const Uniform = extern struct {
     mvp: m.Mat4 = .zero,
     model: m.Mat4 = .zero,
 };
+const LightUniform = extern struct {
+    dir: m.Vec3,
+    ambient: f32,
+    color: m.Vec3,
+    _p: f32 = 0,
+};
+const TerrainUniform = extern struct {
+    water_height: f32,
+    rock_slant: f32,
+    _p1: f32 = 0,
+    _p2: f32 = 0,
+};
 comptime {
     std.debug.assert(@sizeOf(Uniform) % 16 == 0);
+    std.debug.assert(@sizeOf(LightUniform) % 16 == 0);
+    std.debug.assert(@sizeOf(TerrainUniform) % 16 == 0);
 }
 
 var pipeline_desc: magma.Pipeline.Desc = .{
@@ -58,22 +73,16 @@ fn embed(comptime name: []const u8, comptime stage: Shader.Stage) Shader.Source 
     };
 }
 
-const vert_shader = embed("grid", .vert);
-const frag_shader = embed("grid", .frag);
-const comp_shader = @embedFile(Shader.codePath("shaders", "grid", .comp));
+const vert_shader = embed("terrain", .vert);
+const frag_shader = embed("terrain", .frag);
+const comp_shader = @embedFile(Shader.codePath("shaders", "terrain", .comp));
 
-fn buildMesh(ctx: Context, quad_count: usize) Error!Mesh {
-    const cmd = try ctx.acquireCmdBuffer();
-
-    var plane = Plane.init(ctx.alloc, quad_count);
-    defer plane.deinit(ctx.alloc);
-
-    var mesh = try Mesh.create(ctx, cmd, plane.vertices, plane.indices);
-    errdefer mesh.deinit(ctx);
-
-    try cmd.submit();
-    return mesh;
-}
+const Params = extern struct {
+    quads: u32,
+    side: u32,
+    amplitude: f32,
+    frequency: f32,
+};
 
 pub fn init(ctx: Context) Error!Self {
     var pipeline_fill = try magma.Pipeline.init(ctx, vert_shader, frag_shader, pipeline_desc);
@@ -83,43 +92,63 @@ pub fn init(ctx: Context) Error!Self {
     var pipeline_line = try magma.Pipeline.init(ctx, vert_shader, frag_shader, pipeline_desc);
     errdefer pipeline_line.deinit(ctx);
 
-    const gen = try PlaneGen.init(ctx, comp_shader);
+    var gen = try MeshCompute.init(
+        ctx,
+        comp_shader,
+        @sizeOf(Params),
+        .{ .group_sizes = .{ .x = 8, .y = 8 } },
+    );
     errdefer gen.deinit(ctx);
 
     const cmd = try ctx.acquireCmdBuffer();
-    const mesh = try gen.createMesh(ctx, cmd, .{
-        .quads = 8,
-        .amplitude = 0.05,
-        .frequency = 1.5,
-    });
-    errdefer mesh.deinit(ctx);
+    try gen.generate(
+        ctx,
+        cmd,
+        .{ .plane = .{ .quad_count = QUADS_PER_FACE } },
+        &Params{
+            .quads = QUADS_PER_FACE,
+            .side = QUADS_PER_FACE + 1,
+            .amplitude = 0.05,
+            .frequency = 1.5,
+        },
+    );
+    errdefer gen.deinit(ctx);
     try cmd.submit();
 
     return .{
         .alloc = ctx.alloc,
         .pipeline_fill = pipeline_fill,
         .pipeline_line = pipeline_line,
-        .mesh = mesh,
         .gen = gen,
     };
 }
 
-fn settings(self: *const Self) PlaneGen.Settings {
-    return .{ .quads = self.quad_count, .amplitude = self.amplitude, .frequency = self.frequency };
+fn settings(self: *const Self) Params {
+    return .{
+        .quads = self.quad_count,
+        .side = self.quad_count + 1,
+        .amplitude = self.amplitude,
+        .frequency = self.frequency,
+    };
 }
 
 fn update(s: *anyopaque, ctx: Context, cmd: CmdBuffer, cam: *const Camera, _: Scene.State) Error!void {
     const self: *Self = @ptrCast(@alignCast(s));
 
     if (self.rebuild) {
-        self.rebuild = false;
         self.regen = false;
-        const new_mesh = try self.gen.createMesh(ctx, cmd, self.settings());
-        self.mesh.deinit(ctx);
-        self.mesh = new_mesh;
+        self.rebuild = false;
+
+        try self.gen.generate(
+            ctx,
+            cmd,
+            .{ .plane = .{ .quad_count = self.quad_count } },
+            &self.settings(),
+        );
     } else if (self.regen) {
         self.regen = false;
-        try self.gen.dispatch(cmd, self.mesh.vertex, self.settings());
+
+        try self.gen.run(cmd, &self.settings());
     }
 
     self.uniforms = .{
@@ -138,7 +167,24 @@ fn draw(s: *anyopaque, cmd: CmdBuffer, render_pass: RenderPass, state: Scene.Sta
     }
 
     cmd.pushVertexUniform(0, &self.uniforms, @intCast(@sizeOf(Uniform)));
-    self.mesh.draw(render_pass);
+    cmd.pushFragmentUniform(
+        0,
+        &LightUniform{
+            .dir = m.Vec3.new(0.5, 1.0, 0.3).normalize(),
+            .ambient = 0.05,
+            .color = .new(1.0, 0.95, 0.82),
+        },
+        @intCast(@sizeOf(LightUniform)),
+    );
+    cmd.pushFragmentUniform(
+        1,
+        &TerrainUniform{
+            .water_height = self.water_height,
+            .rock_slant = m.d2r(self.rock_slant),
+        },
+        @sizeOf(TerrainUniform),
+    );
+    self.gen.draw(render_pass);
 }
 
 fn drawUi(s: *anyopaque) void {
@@ -177,7 +223,7 @@ fn drawUi(s: *anyopaque) void {
 fn deinit(s: *anyopaque, ctx: Context) void {
     const self: *Self = @ptrCast(@alignCast(s));
 
-    self.mesh.deinit(ctx);
+    self.gen.deinit(ctx);
     self.pipeline_line.deinit(ctx);
     self.pipeline_fill.deinit(ctx);
 }

@@ -30,7 +30,6 @@ const QUADS_PER_FACE = 8;
 
 const Uniform = extern struct {
     mvp: m.Mat4 = .zero,
-    model: m.Mat4 = .zero,
 };
 comptime {
     std.debug.assert(@sizeOf(Uniform) % 16 == 0);
@@ -42,7 +41,6 @@ var pipeline_desc: magma.Pipeline.Desc = .{
     },
     .attrs = &.{
         .{ .buffer_slot = 0, .location = 0, .format = .float3, .offset = 0 },
-        .{ .buffer_slot = 0, .location = 1, .format = .float3, .offset = 3 * @sizeOf(f32) },
     },
 };
 
@@ -53,16 +51,19 @@ fn embed(comptime name: []const u8, comptime stage: Shader.Stage) Shader.Source 
     };
 }
 
-const vert_shader = embed("grid", .vert);
-const frag_shader = embed("grid", .frag);
+const vert_shader = embed("plane", .vert);
+const frag_shader = embed("plane", .frag);
 
 fn buildMesh(ctx: Context, quads_count: usize) Error!Mesh {
     const cmd = try ctx.acquireCmdBuffer();
 
-    var plane = Plane.init(ctx.alloc, quads_count);
+    var plane = Plane.init(ctx.alloc, .{
+        .vertex = .{ .quad_count = quads_count },
+        .index = .{ .quad_count = quads_count },
+    });
     defer plane.deinit(ctx.alloc);
 
-    var mesh = try Mesh.create(ctx, cmd, plane.vertices, plane.indices);
+    var mesh = try Mesh.init(ctx, cmd, .{ .any = plane });
     errdefer mesh.deinit(ctx);
 
     try cmd.submit();
@@ -96,7 +97,6 @@ fn update(s: *anyopaque, ctx: Context, _: CmdBuffer, cam: *const Camera, _: Scen
 
     self.uniforms = .{
         .mvp = self.orientation.mul(cam.view.mul(cam.proj)),
-        .model = self.orientation,
     };
 }
 

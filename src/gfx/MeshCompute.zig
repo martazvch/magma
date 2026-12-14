@@ -14,7 +14,6 @@ const RenderPass = @import("../core/RenderPass.zig");
 const Dispatch = @import("../core/Dispatch.zig");
 const geom = @import("../geom/geom.zig");
 const Vertex = geom.Vertex;
-const Plane = geom.Plane;
 const Index = geom.Data.Index;
 
 pipeline: ComputePipeline,
@@ -47,7 +46,7 @@ pub fn deinit(self: Self, ctx: Context) void {
 }
 
 pub const Kind = union(enum) {
-    plane: Plane.IndexOpts,
+    plane: geom.plane.Opts,
     any: Data,
 
     pub const Data = struct {
@@ -64,7 +63,7 @@ pub const Kind = union(enum) {
 
                 break :plane .{
                     .{
-                        .indices = Plane.indices(alloc, opts),
+                        .indices = geom.plane.indices(alloc, opts),
                         .vertex_count = grid.vertexCount(),
                         .dispatch = grid.dispatch(),
                     },

@@ -10,7 +10,6 @@ const CopyPass = @import("../core/CopyPass.zig");
 const CmdBuffer = @import("../core/CmdBuffer.zig");
 const geom = @import("../geom/geom.zig");
 const Vertex = geom.Vertex;
-const Plane = geom.Plane;
 
 index: Buffer,
 vertex: Buffer,
@@ -20,12 +19,20 @@ vertex_count: u32,
 const Self = @This();
 
 pub const Kind = union(enum) {
-    plane: Plane.Opts,
+    triangle,
+    cube,
+    quad,
+    plane: geom.plane.Opts,
+    cube_sphere: geom.cube_sphere.Opts,
     any: geom.Data,
 };
 pub fn init(ctx: Context, cmd: CmdBuffer, kind: Kind) Error!Self {
     var data, const owned = switch (kind) {
-        .plane => |opts| .{ geom.Plane.init(ctx.alloc, opts), true },
+        .triangle => .{ geom.triangle.init(), false },
+        .cube => .{ geom.cube.init(), false },
+        .quad => .{ geom.plane.init(ctx.alloc, .{ .quad_count = 1 }), true },
+        .plane => |opts| .{ geom.plane.init(ctx.alloc, opts), true },
+        .cube_sphere => |opts| .{ geom.cube_sphere.init(ctx.alloc, opts), true },
         .any => |data| .{ data, false },
     };
     defer if (owned) {

@@ -9,7 +9,7 @@ const Scene = magma.Scene;
 const Shader = magma.Shader;
 const Camera = magma.Camera;
 const m = @import("math");
-const Plane = magma.geom.Plane;
+const plane = magma.geom.plane;
 const Vertex = magma.geom.Vertex;
 const Mesh = magma.gfx.Mesh;
 const ui = magma.ui;
@@ -54,16 +54,13 @@ fn embed(comptime name: []const u8, comptime stage: Shader.Stage) Shader.Source 
 const vert_shader = embed("plane", .vert);
 const frag_shader = embed("plane", .frag);
 
-fn buildMesh(ctx: Context, quads_count: usize) Error!Mesh {
+fn buildMesh(ctx: Context, quads_count: u32) Error!Mesh {
     const cmd = try ctx.acquireCmdBuffer();
 
-    var plane = Plane.init(ctx.alloc, .{
-        .vertex = .{ .quad_count = quads_count },
-        .index = .{ .quad_count = quads_count },
-    });
-    defer plane.deinit(ctx.alloc);
+    var plane_geom = plane.init(ctx.alloc, .{ .quad_count = quads_count });
+    defer plane_geom.deinit(ctx.alloc);
 
-    var mesh = try Mesh.init(ctx, cmd, .{ .any = plane });
+    var mesh = try Mesh.init(ctx, cmd, .{ .any = plane_geom });
     errdefer mesh.deinit(ctx);
 
     try cmd.submit();

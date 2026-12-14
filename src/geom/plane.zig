@@ -6,21 +6,17 @@ const Data = @import("Data.zig");
 const Vertex = @import("vertex.zig").Vertex;
 
 pub const Opts = struct {
-    vertex: VertexOpts,
-    index: IndexOpts,
+    quad_count: u32 = 1,
 };
-/// Build a XZ plane
+/// Build a XZ plane facing +Y
 pub fn init(alloc: Allocator, opts: Opts) Data {
     return .{
-        .indices = indices(alloc, opts.index),
-        .vertices = vertices(alloc, opts.vertex),
+        .indices = indices(alloc, opts),
+        .vertices = vertices(alloc, opts),
     };
 }
 
-pub const VertexOpts = struct {
-    quad_count: usize,
-};
-pub fn vertices(alloc: Allocator, opts: VertexOpts) []Vertex {
+pub fn vertices(alloc: Allocator, opts: Opts) []Vertex {
     std.debug.assert(opts.quad_count > 0);
 
     const side: u32 = @intCast(opts.quad_count + 1);
@@ -32,17 +28,14 @@ pub fn vertices(alloc: Allocator, opts: VertexOpts) []Vertex {
         for (0..side) |x| {
             const xf = (@as(f32, @floatFromInt(x)) / quadsf) * 2 - 1;
             const zf = (@as(f32, @floatFromInt(z)) / quadsf) * 2 - 1;
-            res.appendAssumeCapacity(.new(xf, 0, zf));
+            res.appendAssumeCapacity(.{ .x = xf, .z = zf, .ny = 1 });
         }
     }
 
     return res.toOwnedSlice(alloc) catch oom();
 }
 
-pub const IndexOpts = struct {
-    quad_count: u32,
-};
-pub fn indices(alloc: Allocator, opts: IndexOpts) []Data.Index {
+pub fn indices(alloc: Allocator, opts: Opts) []Data.Index {
     std.debug.assert(opts.quad_count > 0);
 
     const quads = opts.quad_count;
